@@ -21,20 +21,34 @@
                 extend: {
                     fontFamily: { cairo: ['Cairo', 'system-ui', 'Tahoma', 'Arial', 'sans-serif'] },
                     colors: {
-                        brand: { 50: '#ecfdf5', 100: '#d1fae5', 400: '#34d399', 500: '#10b981', 600: '#059669', 700: '#047857', 900: '#064e3b' }
+                        brand: { 50: '#eef2ff', 100: '#e0e7ff', 400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca', 900: '#312e81' }
                     }
                 }
             }
         }
     </script>
     <style>
-        body { font-family: 'Cairo', system-ui, Tahoma, Arial, sans-serif; background-color: #f4f7f6; color: #0f172a; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Cairo', system-ui, Tahoma, Arial, sans-serif; background-color: #f5f6fc; color: #172033; -webkit-tap-highlight-color: transparent; }
         #app-shell { padding-bottom: 92px; }
-        .custom-checkbox input:checked + div { background-color: #059669; border-color: #059669; }
+        #app-shell > header { background: linear-gradient(115deg, #111827 0%, #1e1b4b 100%); }
+        #app-shell > header .bg-slate-800\/95 { background: rgba(30, 41, 79, .94); }
+        #app-shell main { max-width: 1120px; }
+        #app-shell main .bg-white.rounded-2xl { border-color: #e8eaf4; box-shadow: 0 5px 18px rgba(31, 41, 75, .045); }
+        #app-shell main .tab-content > .bg-white,
+        #app-shell main .tab-content > section.bg-white { transition: box-shadow .2s ease, transform .2s ease; }
+        #app-shell main input:not([type="checkbox"]), #app-shell main select, #app-shell main textarea { border-color: #e2e5f0; }
+        #app-shell main input:focus, #app-shell main select:focus, #app-shell main textarea:focus { outline: none; border-color: #818cf8; box-shadow: 0 0 0 3px rgba(99, 102, 241, .12); }
+        #app-shell nav { background: rgba(255,255,255,.96); border-top: 1px solid #e5e7f2; backdrop-filter: blur(14px); }
+        #app-shell nav > div { max-width: 1120px; }
+        .custom-checkbox input:checked + div { background-color: #4f46e5; border-color: #4f46e5; }
         .custom-checkbox input:checked + div svg { transform: scale(1); opacity: 1; }
         .item-done { text-decoration: line-through; color: #94a3b8; }
         .tab-content { display: none; animation: fadeIn 0.2s ease-in-out; }
         .tab-content.active { display: block; }
+        @media (min-width: 768px) {
+            #app-shell main { padding-top: 28px; }
+            #home-summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+        }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
     </style>
 </head>
@@ -70,7 +84,7 @@
     <!-- APP SHELL -->
     <div id="app-shell" class="hidden min-h-screen flex flex-col">
         <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
-            <div class="max-w-lg mx-auto px-4 py-2.5 flex items-center justify-between gap-2">
+            <div class="max-w-5xl mx-auto w-full px-4 py-2.5 flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
                     <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center shrink-0">
                         <i data-lucide="wallet" class="w-5 h-5 text-white"></i>
@@ -95,7 +109,7 @@
             </div>
 
             <div class="bg-slate-800/95 border-t border-slate-700/80">
-                <div class="max-w-lg mx-auto px-4 py-2 flex items-center justify-between gap-2">
+                <div class="max-w-5xl mx-auto w-full px-4 py-2 flex items-center justify-between gap-2">
                     <span class="text-xs font-bold text-slate-200 flex items-center gap-1 shrink-0">
                         <i data-lucide="calendar-days" class="w-4 h-4 text-brand-400"></i> الشهر:
                     </span>
@@ -107,7 +121,7 @@
             </div>
         </header>
 
-        <main class="max-w-lg w-full mx-auto px-4 pt-4 flex-1">
+        <main class="max-w-5xl w-full mx-auto px-4 pt-4 flex-1">
 
             <!-- TAB 1: HOME -->
             <section id="tab-home" class="tab-content active space-y-3.5">
@@ -334,7 +348,7 @@
 
         <!-- Bottom Nav -->
         <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-30">
-            <div class="max-w-lg mx-auto grid grid-cols-5 h-[66px]">
+            <div class="max-w-5xl mx-auto grid grid-cols-5 h-[66px]">
                 <button onclick="switchTab('home')" data-tab="home" class="nav-btn flex flex-col items-center justify-center gap-0.5 text-brand-600 font-bold">
                     <i data-lucide="home" class="w-5 h-5"></i><span class="text-[10px]">الرئيسية</span>
                 </button>
