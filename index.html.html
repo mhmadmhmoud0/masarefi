@@ -1,0 +1,1628 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#0f172a">
+    <title>مصاريفي | إدارة المرتب الشهري</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Cairo (with offline fallback) -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <!-- Lucide Icons -->
+    <script src="https://unpkg.com/lucide@latest"></script>
+
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    fontFamily: {
+                        cairo: ['Cairo', 'system-ui', '-apple-system', 'Segoe UI', 'Tahoma', 'Arial', 'sans-serif'],
+                    },
+                    colors: {
+                        brand: {
+                            50: '#ecfdf5',
+                            100: '#d1fae5',
+                            400: '#34d399',
+                            500: '#10b981',
+                            600: '#059669',
+                            700: '#047857',
+                            900: '#064e3b',
+                        },
+                        slate: {
+                            850: '#1e293b',
+                            900: '#0f172a',
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+
+    <style>
+        body {
+            font-family: 'Cairo', system-ui, -apple-system, 'Segoe UI', Tahoma, Arial, sans-serif;
+            background-color: #f4f7f6;
+            color: #0f172a;
+            -webkit-tap-highlight-color: transparent;
+        }
+        #app-shell {
+            padding-bottom: 88px;
+        }
+
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar { width: 4px; height: 4px; }
+        ::-webkit-scrollbar-track { background: transparent; }
+        ::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 10px; }
+
+        /* Smooth Checkbox */
+        .custom-checkbox input:checked + div {
+            background-color: #059669;
+            border-color: #059669;
+        }
+        .custom-checkbox input:checked + div svg {
+            transform: scale(1);
+            opacity: 1;
+        }
+        .item-done {
+            text-decoration: line-through;
+            color: #94a3b8;
+        }
+
+        /* Tab Animation */
+        .tab-content {
+            display: none;
+            animation: fadeIn 0.25s ease-in-out;
+        }
+        .tab-content.active { display: block; }
+        @keyframes fadeIn {
+            from { opacity: 0; transform: translateY(6px); }
+            to { opacity: 1; transform: translateY(0); }
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+    <!-- Toast Notification -->
+    <div id="toast" class="fixed top-5 left-1/2 -translate-x-1/2 z-[100] hidden bg-slate-900 text-white text-xs sm:text-sm font-bold px-4 py-2.5 rounded-2xl shadow-2xl border border-slate-700 flex items-center gap-2 max-w-[92vw] text-center">
+        <span id="toast-dot" class="w-2.5 h-2.5 rounded-full bg-brand-400 shrink-0"></span>
+        <span id="toast-msg">تم الحفظ بنجاح</span>
+    </div>
+
+    <!-- ===================================== -->
+    <!-- 1. شاشة تسجيل الدخول (Login Screen) -->
+    <!-- ===================================== -->
+    <div id="login-screen" class="min-h-screen bg-gradient-to-br from-slate-900 via-slate-800 to-brand-900 flex items-center justify-center p-4">
+        <div class="w-full max-w-sm bg-white rounded-3xl p-6 shadow-2xl space-y-5">
+            <!-- Brand -->
+            <div class="text-center space-y-2">
+                <div class="w-16 h-16 mx-auto rounded-2xl bg-brand-600 flex items-center justify-center shadow-lg shadow-brand-600/30">
+                    <i data-lucide="wallet" class="w-8 h-8 text-white"></i>
+                </div>
+                <h1 class="text-2xl font-extrabold text-slate-900">مصاريفي</h1>
+                <p class="text-xs text-slate-500 font-medium">منظم المرتب الشهري والمصاريف أوف لاين</p>
+            </div>
+
+            <!-- Form -->
+            <form id="login-form" class="space-y-4">
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">اسم المستخدم</label>
+                    <div class="relative">
+                        <input type="text" id="login-username" dir="ltr" autocomplete="username" required placeholder="mahmoud"
+                            class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 text-left">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-bold text-slate-700 mb-1.5">الرقم السري</label>
+                    <div class="relative">
+                        <input type="password" id="login-password" dir="ltr" autocomplete="current-password" required placeholder="••••••••"
+                            class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-slate-900 focus:outline-none focus:ring-2 focus:ring-brand-500 text-left pl-11">
+                        <button type="button" onclick="togglePasswordVisibility()" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600">
+                            <i id="eye-icon" data-lucide="eye" class="w-5 h-5"></i>
+                        </button>
+                    </div>
+                </div>
+
+                <label class="flex items-center gap-2.5 cursor-pointer select-none bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                    <input type="checkbox" id="login-remember" checked class="w-4 h-4 accent-brand-600 rounded">
+                    <span class="text-xs font-bold text-slate-700">تذكرني على هذا الجهاز</span>
+                </label>
+
+                <div id="login-error" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl p-3 text-center">
+                    اسم المستخدم أو الرقم السري غير صحيح
+                </div>
+
+                <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.99] transition text-white font-bold py-3.5 rounded-xl text-sm shadow-md flex items-center justify-center gap-2">
+                    <i data-lucide="log-in" class="w-4 h-4 text-brand-400"></i>
+                    <span>دخول إلى حسابي</span>
+                </button>
+            </form>
+
+            <p class="text-[11px] text-center text-slate-400">
+                البيانات محفوظة محلياً داخل متصفح جوجل كروم على جهازك فقط.
+            </p>
+        </div>
+    </div>
+
+    <!-- ===================================== -->
+    <!-- 2. هيكل التطبيق الرئيسي (App Shell) -->
+    <!-- ===================================== -->
+    <div id="app-shell" class="hidden min-h-screen flex flex-col">
+
+        <!-- Sticky Top Header -->
+        <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+            <div class="max-w-lg mx-auto px-4 py-3 flex items-center justify-between gap-2">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center shrink-0">
+                        <i data-lucide="wallet" class="w-5 h-5 text-white"></i>
+                    </div>
+                    <div class="min-w-0">
+                        <h1 class="text-base font-extrabold leading-tight truncate">مصاريفي</h1>
+                        <p class="text-[11px] text-brand-400 leading-none truncate">مرحباً، mahmoud</p>
+                    </div>
+                </div>
+
+                <div class="flex items-center gap-1.5 shrink-0">
+                    <button onclick="openSalaryModal()" class="flex items-center gap-1 bg-slate-800 hover:bg-slate-700 active:scale-95 transition px-2.5 py-1.5 rounded-xl text-xs font-bold border border-slate-700">
+                        <i data-lucide="settings-2" class="w-3.5 h-3.5 text-brand-400"></i>
+                        <span>المرتب</span>
+                    </button>
+                    <button onclick="logout()" title="تسجيل الخروج" class="p-2 bg-slate-800 hover:bg-rose-600 active:scale-95 transition rounded-xl border border-slate-700 text-slate-200">
+                        <i data-lucide="log-out" class="w-4 h-4"></i>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Month Selector Bar -->
+            <div class="bg-slate-800/90 border-t border-slate-700/80">
+                <div class="max-w-lg mx-auto px-4 py-2 flex items-center justify-between gap-2">
+                    <div class="flex items-center gap-1.5 text-xs font-bold text-slate-200 shrink-0">
+                        <i data-lucide="calendar-days" class="w-4 h-4 text-brand-400"></i>
+                        <span>الشهر:</span>
+                    </div>
+                    <select id="month-selector" onchange="onMonthChange(this.value)"
+                        class="flex-1 max-w-[200px] bg-slate-900 text-white border border-slate-700 rounded-xl px-3 py-1.5 text-xs font-bold focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </select>
+                    <button onclick="openNewMonthModal()" class="bg-brand-600 hover:bg-brand-700 active:scale-95 transition text-white px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0">
+                        <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+                        <span>شهر جديد</span>
+                    </button>
+                </div>
+            </div>
+        </header>
+
+        <!-- Main Content -->
+        <main class="max-w-lg w-full mx-auto px-4 pt-4 flex-1">
+
+            <!-- TAB 1: الرئيسية -->
+            <section id="tab-home" class="tab-content active space-y-4">
+                
+                <!-- Primary Summary Grid -->
+                <div class="grid grid-cols-2 gap-2.5">
+                    <div class="bg-white rounded-2xl p-3.5 shadow-sm border border-slate-100">
+                        <span class="text-[11px] font-semibold text-slate-500 block mb-1">المرتب الشهري</span>
+                        <div class="text-lg font-extrabold text-slate-900 truncate" id="dash-salary">0</div>
+                        <span class="text-[10px] text-slate-400 currency-label">ج.م</span>
+                    </div>
+                    <div class="bg-brand-50 rounded-2xl p-3.5 shadow-sm border border-brand-100">
+                        <div class="flex items-center justify-between mb-1">
+                            <span class="text-[11px] font-bold text-brand-700">المتبقي الفعلي</span>
+                            <span id="dash-saving-pct-badge" class="text-[10px] font-extrabold bg-brand-600 text-white px-1.5 py-0.5 rounded-md">0%</span>
+                        </div>
+                        <div class="text-lg font-extrabold text-brand-700 truncate" id="dash-remaining">0</div>
+                        <span class="text-[10px] text-brand-600 currency-label">ج.م</span>
+                    </div>
+                </div>
+
+                <!-- Breakdown Mini Grid -->
+                <div class="grid grid-cols-3 gap-2">
+                    <div class="bg-rose-50/70 rounded-2xl p-2.5 border border-rose-100 text-center">
+                        <span class="text-[10px] font-bold text-rose-600 block">إجمالي المصاريف</span>
+                        <div class="text-sm font-extrabold text-rose-700 truncate mt-0.5" id="dash-total-spent">0</div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-2.5 border border-slate-100 text-center">
+                        <span class="text-[10px] font-semibold text-slate-500 block">الثابت المدفوع</span>
+                        <div class="text-sm font-extrabold text-slate-800 truncate mt-0.5" id="dash-fixed-paid">0</div>
+                    </div>
+                    <div class="bg-white rounded-2xl p-2.5 border border-slate-100 text-center">
+                        <span class="text-[10px] font-semibold text-slate-500 block">المصاريف اليومية</span>
+                        <div class="text-sm font-extrabold text-slate-800 truncate mt-0.5" id="dash-extra-total">0</div>
+                    </div>
+                </div>
+
+                <!-- Progress Card -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+                    <div class="flex justify-between items-center mb-2">
+                        <span class="text-xs font-bold text-slate-700">معدل الاستهلاك من المرتب</span>
+                        <span class="text-xs font-extrabold text-slate-900" id="dash-percent">0%</span>
+                    </div>
+                    <div class="w-full h-3 bg-slate-100 rounded-full overflow-hidden">
+                        <div id="dash-progress" class="h-full bg-brand-500 rounded-full transition-all duration-500" style="width: 0%;"></div>
+                    </div>
+                    <div class="mt-3 flex items-start gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100">
+                        <i data-lucide="sparkles" class="w-4 h-4 text-amber-500 shrink-0 mt-0.5"></i>
+                        <p id="dash-tip" class="text-xs text-slate-600 leading-relaxed"></p>
+                    </div>
+                </div>
+
+                <!-- Quick Export Image CTA -->
+                <button onclick="exportReportImage()" class="w-full bg-gradient-to-l from-slate-900 to-slate-800 hover:from-slate-800 hover:to-slate-700 active:scale-[0.99] transition text-white rounded-2xl p-3.5 shadow-sm flex items-center justify-between">
+                    <div class="flex items-center gap-2.5">
+                        <div class="w-9 h-9 rounded-xl bg-brand-500/20 border border-brand-400/30 flex items-center justify-center">
+                            <i data-lucide="image" class="w-5 h-5 text-brand-400"></i>
+                        </div>
+                        <div class="text-right">
+                            <div class="text-xs font-extrabold">تصدير تقرير الشهر كصورة</div>
+                            <div class="text-[10px] text-slate-300">بطاقة جاهزة بالرسم البياني والجدول</div>
+                        </div>
+                    </div>
+                    <i data-lucide="chevron-left" class="w-5 h-5 text-slate-400"></i>
+                </button>
+
+                <!-- Quick Fixed Preview -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100">
+                    <div class="flex items-center justify-between mb-3">
+                        <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                            <i data-lucide="list-checks" class="w-4 h-4 text-brand-600"></i>
+                            التزامات الشهر السريعة
+                        </h2>
+                        <button onclick="switchTab('fixed')" class="text-xs font-bold text-brand-600 hover:underline">عرض الكل</button>
+                    </div>
+                    <div id="home-fixed-preview" class="space-y-2"></div>
+                </div>
+            </section>
+
+            <!-- TAB 2: المصاريف الثابتة (To-Do List) -->
+            <section id="tab-fixed" class="tab-content space-y-4">
+                <div class="flex items-center justify-between bg-white p-3.5 rounded-2xl shadow-sm border border-slate-100">
+                    <div>
+                        <h2 class="text-base font-bold text-slate-900">المصاريف الثابتة (<span class="active-month-label"></span>)</h2>
+                        <p class="text-[11px] text-slate-500">علّم على البند ليُخصم تلقائياً من المتبقي</p>
+                    </div>
+                    <button onclick="openFixedModal()" class="bg-brand-600 hover:bg-brand-700 active:scale-95 transition text-white p-2.5 rounded-xl shadow-sm">
+                        <i data-lucide="plus" class="w-5 h-5"></i>
+                    </button>
+                </div>
+
+                <div class="flex items-center justify-between px-1 text-xs font-bold text-slate-600">
+                    <span>تم دفع: <span id="fixed-paid-total" class="text-brand-600">0</span> <span class="currency-label">ج.م</span></span>
+                    <span>غير مدفوع: <span id="fixed-unpaid-total" class="text-rose-600">0</span> <span class="currency-label">ج.م</span></span>
+                </div>
+
+                <div id="fixed-list" class="space-y-2.5"></div>
+
+                <div class="pt-1">
+                    <button onclick="openNewMonthModal()" class="w-full bg-amber-50 hover:bg-amber-100 active:scale-[0.99] transition text-amber-900 border border-amber-200 rounded-2xl p-3.5 flex items-center justify-center gap-2 font-bold text-sm">
+                        <i data-lucide="calendar-plus" class="w-4 h-4"></i>
+                        <span>بدء شهر جديد (مع حفظ هذا الشهر بالأرشيف)</span>
+                    </button>
+                </div>
+            </section>
+
+            <!-- TAB 3: المصاريف اليومية / الإضافية -->
+            <section id="tab-extra" class="tab-content space-y-4">
+                <form id="extra-form" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+                    <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                        <i data-lucide="receipt" class="w-4 h-4 text-rose-500"></i>
+                        تسجيل مصروف يومي / إضافي
+                    </h2>
+                    
+                    <div>
+                        <label class="block text-xs font-semibold text-slate-600 mb-1">بيان المصروف</label>
+                        <input type="text" id="extra-name" required placeholder="مثال: غداء، مواصلات، قهوة، دواء..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">المبلغ (<span class="currency-label">ج.م</span>)</label>
+                            <input type="number" id="extra-amount" step="any" min="0.1" required placeholder="0" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">التصنيف</label>
+                            <select id="extra-category" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                                <option value="طعام">🍔 طعام</option>
+                                <option value="مواصلات">🚗 مواصلات</option>
+                                <option value="فواتير">🧾 فواتير</option>
+                                <option value="ترفيه">🎉 ترفيه</option>
+                                <option value="أخرى">📦 أخرى</option>
+                            </select>
+                        </div>
+                    </div>
+
+                    <div class="grid grid-cols-2 gap-3">
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">التاريخ</label>
+                            <input type="date" id="extra-date" required class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                        <div>
+                            <label class="block text-xs font-semibold text-slate-600 mb-1">ملاحظة (اختياري)</label>
+                            <input type="text" id="extra-note" placeholder="تفاصيل..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                        </div>
+                    </div>
+
+                    <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.99] transition text-white font-bold py-3 rounded-xl text-sm shadow-sm flex items-center justify-center gap-2">
+                        <i data-lucide="plus" class="w-4 h-4 text-brand-400"></i>
+                        <span>إضافة وخصم من المتبقي</span>
+                    </button>
+                </form>
+
+                <div class="space-y-2.5">
+                    <div class="flex items-center justify-between px-1">
+                        <h3 class="text-sm font-bold text-slate-800">سجل اليومية (<span class="active-month-label"></span>)</h3>
+                        <span class="text-xs font-bold text-rose-600">الإجمالي: <span id="extra-total-display">0</span> <span class="currency-label">ج.م</span></span>
+                    </div>
+                    <div id="extra-list" class="space-y-2"></div>
+                </div>
+            </section>
+
+            <!-- TAB 4: التقارير والنسخ -->
+            <section id="tab-reports" class="tab-content space-y-4">
+                
+                <!-- Savings Card -->
+                <div class="bg-gradient-to-l from-slate-900 to-slate-800 text-white rounded-2xl p-4 shadow-md">
+                    <div class="flex items-center justify-between mb-1">
+                        <span class="text-xs text-slate-300 font-semibold">ملخص ادخار شهر <span class="active-month-label"></span></span>
+                        <span id="report-saving-badge" class="bg-brand-500/20 text-brand-300 border border-brand-500/30 text-xs font-bold px-2.5 py-0.5 rounded-full">0%</span>
+                    </div>
+                    <div class="text-2xl font-extrabold" id="report-saving-amount">0 ج.م</div>
+                    <p id="report-advice" class="text-xs text-slate-300 leading-relaxed mt-2 pt-2 border-t border-slate-700/60"></p>
+                </div>
+
+                <!-- Image Report Export Card -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-brand-100 space-y-3">
+                    <div class="flex items-center gap-2">
+                        <div class="w-9 h-9 rounded-xl bg-brand-50 flex items-center justify-center text-brand-600">
+                            <i data-lucide="camera" class="w-5 h-5"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-sm font-bold text-slate-900">تقرير مصور (سكرين شوت PNG)</h2>
+                            <p class="text-[11px] text-slate-500">يحتوي على رسم بياني، جدول البنود، الصرف، والمتبقي</p>
+                        </div>
+                    </div>
+                    <button onclick="exportReportImage()" class="w-full bg-brand-600 hover:bg-brand-700 active:scale-[0.99] transition text-white font-bold py-3 rounded-xl text-sm shadow-sm flex items-center justify-center gap-2">
+                        <i data-lucide="image" class="w-4 h-4"></i>
+                        <span>تصدير كصورة (تقرير مصور)</span>
+                    </button>
+                </div>
+
+                <!-- Category Breakdown -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+                    <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                        <i data-lucide="pie-chart" class="w-4 h-4 text-brand-600"></i>
+                        توزيع المصاريف حسب الفئة
+                    </h2>
+                    <div id="reports-categories" class="space-y-3"></div>
+                </div>
+
+                <!-- Smart JSON Backup & Restore -->
+                <div class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
+                    <h2 class="text-sm font-bold text-slate-900 flex items-center gap-1.5">
+                        <i data-lucide="shield-check" class="w-4 h-4 text-slate-700"></i>
+                        النسخ الاحتياطي الذكي (JSON)
+                    </h2>
+                    <p class="text-xs text-slate-500 leading-relaxed">
+                        يحفظ التصدير اسم الشهر وتاريخ ووقت الاستخراج بدقة، مع كامل الأرشيف الشهري.
+                    </p>
+                    <div class="grid grid-cols-2 gap-2.5">
+                        <button onclick="exportData()" class="bg-slate-900 hover:bg-slate-800 active:scale-95 transition text-white rounded-xl py-2.5 px-3 text-xs font-bold flex items-center justify-center gap-1.5">
+                            <i data-lucide="download" class="w-4 h-4 text-brand-400"></i>
+                            <span>تصدير نسخة</span>
+                        </button>
+                        <button onclick="openImportModal()" class="bg-slate-100 hover:bg-slate-200 active:scale-95 transition text-slate-800 rounded-xl py-2.5 px-3 text-xs font-bold flex items-center justify-center gap-1.5 border border-slate-200">
+                            <i data-lucide="upload" class="w-4 h-4"></i>
+                            <span>استيراد نسخة</span>
+                        </button>
+                    </div>
+
+                    <!-- Last Import Metadata Box -->
+                    <div id="last-import-box" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-3 text-xs text-emerald-900 space-y-1">
+                        <div class="font-bold flex items-center gap-1.5">
+                            <i data-lucide="history" class="w-3.5 h-3.5"></i>
+                            <span>سجل آخر عملية استيراد:</span>
+                        </div>
+                        <div id="last-import-details" class="text-[11px] leading-relaxed"></div>
+                    </div>
+                </div>
+
+                <!-- Logout Button -->
+                <button onclick="logout()" class="w-full bg-rose-50 hover:bg-rose-100 active:scale-[0.99] transition text-rose-700 border border-rose-200 rounded-2xl p-3 text-xs font-bold flex items-center justify-center gap-2">
+                    <i data-lucide="log-out" class="w-4 h-4"></i>
+                    <span>تسجيل الخروج من الحساب</span>
+                </button>
+            </section>
+
+        </main>
+
+        <!-- Bottom Navigation -->
+        <nav class="fixed bottom-0 left-0 right-0 bg-white border-t border-slate-200 z-30 shadow-[0_-4px_20px_rgba(0,0,0,0.04)]">
+            <div class="max-w-lg mx-auto grid grid-cols-4 h-[68px]">
+                <button onclick="switchTab('home')" data-tab="home" class="nav-btn flex flex-col items-center justify-center gap-1 text-brand-600 font-bold">
+                    <i data-lucide="home" class="w-5 h-5"></i>
+                    <span class="text-[11px]">الرئيسية</span>
+                </button>
+                <button onclick="switchTab('fixed')" data-tab="fixed" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-semibold">
+                    <i data-lucide="check-square" class="w-5 h-5"></i>
+                    <span class="text-[11px]">الثابتة</span>
+                </button>
+                <button onclick="switchTab('extra')" data-tab="extra" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-semibold">
+                    <i data-lucide="plus-circle" class="w-5 h-5"></i>
+                    <span class="text-[11px]">اليومية</span>
+                </button>
+                <button onclick="switchTab('reports')" data-tab="reports" class="nav-btn flex flex-col items-center justify-center gap-1 text-slate-400 font-semibold">
+                    <i data-lucide="bar-chart-3" class="w-5 h-5"></i>
+                    <span class="text-[11px]">التقارير</span>
+                </button>
+            </div>
+        </nav>
+    </div>
+
+    <!-- ===================================== -->
+    <!-- MODALS -->
+    <!-- ===================================== -->
+
+    <!-- MODAL: Salary & Currency -->
+    <div id="salary-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900">مرتب شهر <span class="active-month-label"></span></h3>
+                <button onclick="closeModal('salary-modal')" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">المرتب الشهري</label>
+                    <input type="number" id="modal-salary-input" step="any" min="0" placeholder="مثال: 10000" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">العملة</label>
+                    <input type="text" id="modal-currency-input" value="ج.م" maxlength="6" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+            </div>
+            <button onclick="saveSalary()" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 rounded-xl text-sm shadow-sm">حفظ التغييرات</button>
+        </div>
+    </div>
+
+    <!-- MODAL: Add/Edit Fixed Expense -->
+    <div id="fixed-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 id="fixed-modal-title" class="text-base font-bold text-slate-900">إضافة بند ثابت</h3>
+                <button onclick="closeModal('fixed-modal')" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <input type="hidden" id="fixed-edit-id">
+            <div class="space-y-3">
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">اسم البند</label>
+                    <input type="text" id="fixed-name-input" placeholder="مثال: الإيجار، الكهرباء..." class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">المبلغ الشهري (<span class="currency-label">ج.م</span>)</label>
+                    <input type="number" id="fixed-amount-input" step="any" min="0" placeholder="0" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm focus:outline-none focus:ring-2 focus:ring-brand-500">
+                </div>
+            </div>
+            <button onclick="saveFixedItem()" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 rounded-xl text-sm shadow-sm">حفظ البند</button>
+        </div>
+    </div>
+
+    <!-- MODAL: Start New Month -->
+    <div id="new-month-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="calendar-plus" class="w-5 h-5 text-brand-600"></i>
+                    <span>بدء شهر جديد</span>
+                </h3>
+                <button onclick="closeModal('new-month-modal')" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="text-xs text-slate-600 leading-relaxed">
+                سيتم حفظ بيانات الشهر الحالي في الأرشيف كما هي، وإنشاء الشهر الجديد مع نقل قائمة المصاريف الثابتة <strong>غير معلم عليها كـ مدفوع</strong>.
+            </p>
+            <div>
+                <label class="block text-xs font-bold text-slate-700 mb-1">اختر الشهر الجديد</label>
+                <input type="month" id="new-month-input" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold focus:outline-none focus:ring-2 focus:ring-brand-500">
+            </div>
+            <label class="flex items-center gap-2.5 bg-slate-50 p-3 rounded-xl border border-slate-200 cursor-pointer">
+                <input type="checkbox" id="new-month-copy-salary" checked class="w-4 h-4 accent-brand-600 rounded">
+                <span class="text-xs font-semibold text-slate-700">نسخ نفس قيمة المرتب الشهري</span>
+            </label>
+            <div class="grid grid-cols-2 gap-2.5">
+                <button onclick="closeModal('new-month-modal')" class="bg-slate-100 text-slate-700 font-bold py-2.5 rounded-xl text-sm">إلغاء</button>
+                <button onclick="confirmNewMonth()" class="bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 rounded-xl text-sm">إنشاء الشهر</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Export JSON Backup -->
+    <div id="export-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3.5">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="download" class="w-5 h-5 text-brand-600"></i>
+                    <span>تصدير النسخة الاحتياطية</span>
+                </h3>
+                <button onclick="closeModal('export-modal')" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <div id="export-meta-info" class="bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[11px] text-slate-700 font-semibold leading-relaxed"></div>
+            <textarea id="export-json-text" readonly rows="6" dir="ltr" class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"></textarea>
+            <div class="space-y-2">
+                <button onclick="copyExportText()" class="w-full bg-brand-600 hover:bg-brand-700 active:scale-[0.99] transition text-white font-bold py-3 rounded-xl text-sm shadow-sm flex items-center justify-center gap-2">
+                    <i data-lucide="copy" class="w-4 h-4"></i>
+                    <span>نسخ البيانات</span>
+                </button>
+                <button onclick="triggerJsonDownload(document.getElementById('export-json-text').value)" class="w-full bg-slate-100 hover:bg-slate-200 active:scale-[0.99] transition text-slate-800 font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-2">
+                    <i data-lucide="file-down" class="w-4 h-4"></i>
+                    <span>تحميل ملف JSON مرة أخرى</span>
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- MODAL: Import JSON Backup -->
+    <div id="import-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-50 hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3.5">
+            <div class="flex items-center justify-between">
+                <h3 class="text-base font-bold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="upload" class="w-5 h-5 text-slate-700"></i>
+                    <span>استيراد نسخة احتياطية</span>
+                </h3>
+                <button onclick="closeModal('import-modal')" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            
+            <label class="w-full bg-slate-100 hover:bg-slate-200 active:scale-[0.99] transition text-slate-800 rounded-xl py-3 px-3 text-xs font-bold flex items-center justify-center gap-2 cursor-pointer border border-dashed border-slate-300">
+                <i data-lucide="folder-open" class="w-4 h-4 text-brand-600"></i>
+                <span>اختيار ملف نسخة احتياطية (.json)</span>
+                <input type="file" id="import-file" accept=".json,application/json" class="hidden" onchange="importData(event)">
+            </label>
+
+            <div class="flex items-center gap-2 text-[11px] text-slate-400">
+                <div class="h-px bg-slate-200 flex-1"></div>
+                <span>أو الصق نص النسخة هنا</span>
+                <div class="h-px bg-slate-200 flex-1"></div>
+            </div>
+
+            <textarea id="import-json-text" rows="5" dir="ltr" placeholder='{"monthKey": "2026-12", ...}' class="w-full bg-slate-50 border border-slate-200 rounded-xl p-3 text-[11px] font-mono text-slate-700 focus:outline-none focus:ring-2 focus:ring-brand-500 resize-none"></textarea>
+
+            <button onclick="importFromText()" class="w-full bg-slate-900 hover:bg-slate-800 active:scale-[0.99] transition text-white font-bold py-3 rounded-xl text-sm shadow-sm flex items-center justify-center gap-2">
+                <i data-lucide="check" class="w-4 h-4 text-brand-400"></i>
+                <span>استيراد من النص</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- MODAL: Import Success Metadata -->
+    <div id="import-result-modal" class="fixed inset-0 bg-slate-900/60 backdrop-blur-xs z-[60] hidden items-center justify-center p-4">
+        <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-4 text-center">
+            <div class="w-12 h-12 mx-auto rounded-2xl bg-brand-100 text-brand-600 flex items-center justify-center">
+                <i data-lucide="check-circle-2" class="w-7 h-7"></i>
+            </div>
+            <h3 class="text-base font-extrabold text-slate-900">تم استيراد البيانات بنجاح</h3>
+            <p id="import-result-message" class="text-xs text-slate-700 leading-relaxed bg-slate-50 p-3 rounded-xl border border-slate-200 text-right"></p>
+            <button onclick="closeModal('import-result-modal')" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 rounded-xl text-sm">حسناً</button>
+        </div>
+    </div>
+
+    <!-- MODAL: Image Report Preview (PNG) -->
+    <div id="image-preview-modal" class="fixed inset-0 bg-slate-900/80 backdrop-blur-xs z-[60] hidden items-center justify-center p-3">
+        <div class="bg-white w-full max-w-md max-h-[92vh] rounded-3xl p-4 shadow-2xl flex flex-col gap-3">
+            <div class="flex items-center justify-between shrink-0">
+                <h3 class="text-sm font-extrabold text-slate-900 flex items-center gap-2">
+                    <i data-lucide="image" class="w-4 h-4 text-brand-600"></i>
+                    <span>معاينة التقرير المصور (PNG)</span>
+                </h3>
+                <button onclick="closeModal('image-preview-modal')" class="p-1 text-slate-400 hover:text-slate-600"><i data-lucide="x" class="w-5 h-5"></i></button>
+            </div>
+            <p class="text-[11px] text-slate-500 bg-slate-50 p-2 rounded-xl border border-slate-100 shrink-0">
+                تمت محاولة تحميل الصورة تلقائياً. على جوجل كروم بالموبايل يمكنك أيضاً <strong>الضغط مطولاً على الصورة</strong> لاختيار "تنزيل الصورة" أو مشاركتها.
+            </p>
+            <div class="overflow-y-auto rounded-2xl border border-slate-200 bg-slate-100 flex-1">
+                <img id="report-preview-img" src="" alt="تقرير مصاريفي" class="w-full h-auto block">
+            </div>
+            <div class="grid grid-cols-2 gap-2 shrink-0">
+                <a id="report-download-link" href="#" download="masareefy-report.png" class="bg-brand-600 hover:bg-brand-700 text-white font-bold py-2.5 rounded-xl text-xs flex items-center justify-center gap-1.5">
+                    <i data-lucide="download" class="w-4 h-4"></i>
+                    <span>تحميل الصورة</span>
+                </a>
+                <button onclick="closeModal('image-preview-modal')" class="bg-slate-100 hover:bg-slate-200 text-slate-800 font-bold py-2.5 rounded-xl text-xs">إغلاق</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ===================================== -->
+    <!-- JAVASCRIPT -->
+    <!-- ===================================== -->
+    <script>
+        // Auth Credentials
+        const AUTH_USER = 'mahmoud';
+        const AUTH_PASS = '44682068';
+        const AUTH_KEY = 'masareefy_auth_session_v2';
+
+        // Storage Keys
+        const INDEX_KEY = 'masareefy_months_index_v2';
+        const MONTH_PREFIX = 'masareefy_month_v2_';
+        const LAST_IMPORT_KEY = 'masareefy_last_import_v2';
+        const CURRENCY_KEY = 'masareefy_currency_v2';
+        const ACTIVE_MONTH_KEY = 'masareefy_active_month_v2';
+        const LEGACY_V1_KEY = 'masareefy_app_data_v1';
+
+        const ARABIC_MONTHS = [
+            'يناير', 'فبراير', 'مارس', 'أبريل', 'مايو', 'يونيو',
+            'يوليو', 'أغسطس', 'سبتمبر', 'أكتوبر', 'نوفمبر', 'ديسمبر'
+        ];
+
+        const DEFAULT_FIXED_TEMPLATE = [
+            { id: 'f1', name: 'الإيجار', amount: 0, paid: false },
+            { id: 'f2', name: 'الكهرباء', amount: 0, paid: false },
+            { id: 'f3', name: 'المياه', amount: 0, paid: false },
+            { id: 'f4', name: 'الغاز', amount: 0, paid: false },
+            { id: 'f5', name: 'الإنترنت', amount: 0, paid: false },
+            { id: 'f6', name: 'باقة الموبايل', amount: 0, paid: false },
+            { id: 'f7', name: 'التزامات أخرى', amount: 0, paid: false }
+        ];
+
+        let activeMonthKey = '';
+        let monthData = null;
+
+        // Helpers
+        function getCurrentMonthKey() {
+            const d = new Date();
+            const y = d.getFullYear();
+            const m = String(d.getMonth() + 1).padStart(2, '0');
+            return `${y}-${m}`;
+        }
+
+        function formatMonthLabel(key) {
+            if (!key || !key.includes('-')) return key || '';
+            const [y, m] = key.split('-');
+            const idx = parseInt(m, 10) - 1;
+            const name = ARABIC_MONTHS[idx] || m;
+            return `${name} ${y}`;
+        }
+
+        function formatDateTimeNow() {
+            return new Date().toLocaleString('ar-EG', {
+                year: 'numeric', month: '2-digit', day: '2-digit',
+                hour: '2-digit', minute: '2-digit', hour12: true
+            });
+        }
+
+        function formatNum(num) {
+            const n = Number(num) || 0;
+            return n.toLocaleString('en-US', { maximumFractionDigits: 2 });
+        }
+
+        function showToast(msg, isError = false) {
+            const toast = document.getElementById('toast');
+            const dot = document.getElementById('toast-dot');
+            document.getElementById('toast-msg').textContent = msg;
+            dot.className = 'w-2.5 h-2.5 rounded-full shrink-0 ' + (isError ? 'bg-rose-500' : 'bg-brand-400');
+            toast.classList.remove('hidden');
+            clearTimeout(window._toastTimer);
+            window._toastTimer = setTimeout(() => toast.classList.add('hidden'), 2600);
+        }
+
+        // Auth Logic
+        function checkAuth() {
+            const remembered = localStorage.getItem(AUTH_KEY) === '1';
+            const session = sessionStorage.getItem(AUTH_KEY) === '1';
+            return remembered || session;
+        }
+
+        function togglePasswordVisibility() {
+            const input = document.getElementById('login-password');
+            const icon = document.getElementById('eye-icon');
+            if (input.type === 'password') {
+                input.type = 'text';
+                icon.setAttribute('data-lucide', 'eye-off');
+            } else {
+                input.type = 'password';
+                icon.setAttribute('data-lucide', 'eye');
+            }
+            lucide.createIcons();
+        }
+
+        document.getElementById('login-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const user = document.getElementById('login-username').value.trim();
+            const pass = document.getElementById('login-password').value.trim();
+            const remember = document.getElementById('login-remember').checked;
+            const errBox = document.getElementById('login-error');
+
+            if (user === AUTH_USER && pass === AUTH_PASS) {
+                errBox.classList.add('hidden');
+                if (remember) {
+                    localStorage.setItem(AUTH_KEY, '1');
+                } else {
+                    sessionStorage.setItem(AUTH_KEY, '1');
+                }
+                showApp();
+            } else {
+                errBox.classList.remove('hidden');
+                showToast('بيانات الدخول غير صحيحة', true);
+            }
+        });
+
+        function logout() {
+            localStorage.removeItem(AUTH_KEY);
+            sessionStorage.removeItem(AUTH_KEY);
+            document.getElementById('app-shell').classList.add('hidden');
+            document.getElementById('login-screen').classList.remove('hidden');
+            document.getElementById('login-password').value = '';
+            showToast('تم تسجيل الخروج بنجاح');
+        }
+
+        function showApp() {
+            document.getElementById('login-screen').classList.add('hidden');
+            document.getElementById('app-shell').classList.remove('hidden');
+            initDataStore();
+            setTodayDate();
+            renderAll();
+        }
+
+        // Archive & Monthly Persistence
+        function getMonthsIndex() {
+            try {
+                const raw = localStorage.getItem(INDEX_KEY);
+                const arr = raw ? JSON.parse(raw) : [];
+                return Array.isArray(arr) ? arr : [];
+            } catch {
+                return [];
+            }
+        }
+
+        function saveMonthsIndex(arr) {
+            const uniqueSorted = [...new Set(arr)].sort().reverse();
+            localStorage.setItem(INDEX_KEY, JSON.stringify(uniqueSorted));
+            return uniqueSorted;
+        }
+
+        function getCurrency() {
+            return localStorage.getItem(CURRENCY_KEY) || 'ج.م';
+        }
+
+        function createEmptyMonth(key, templateFixed = null, salary = 0) {
+            const fixedList = templateFixed
+                ? templateFixed.map((item, idx) => ({
+                    id: 'f_' + Date.now() + '_' + idx,
+                    name: item.name,
+                    amount: Number(item.amount) || 0,
+                    paid: false
+                }))
+                : JSON.parse(JSON.stringify(DEFAULT_FIXED_TEMPLATE));
+
+            return {
+                monthKey: key,
+                monthLabel: formatMonthLabel(key),
+                salary: Number(salary) || 0,
+                currency: getCurrency(),
+                fixedExpenses: fixedList,
+                extraExpenses: []
+            };
+        }
+
+        function loadMonthData(key) {
+            try {
+                const raw = localStorage.getItem(MONTH_PREFIX + key);
+                if (raw) {
+                    const parsed = JSON.parse(raw);
+                    return {
+                        ...createEmptyMonth(key),
+                        ...parsed,
+                        monthKey: key,
+                        monthLabel: formatMonthLabel(key)
+                    };
+                }
+            } catch (e) {
+                console.error(e);
+            }
+            return null;
+        }
+
+        function saveCurrentMonth() {
+            if (!monthData || !activeMonthKey) return;
+            monthData.monthKey = activeMonthKey;
+            monthData.monthLabel = formatMonthLabel(activeMonthKey);
+            localStorage.setItem(MONTH_PREFIX + activeMonthKey, JSON.stringify(monthData));
+            localStorage.setItem(ACTIVE_MONTH_KEY, activeMonthKey);
+            const idx = getMonthsIndex();
+            if (!idx.includes(activeMonthKey)) {
+                idx.push(activeMonthKey);
+                saveMonthsIndex(idx);
+            }
+        }
+
+        function initDataStore() {
+            let idx = getMonthsIndex();
+
+            // Migrate legacy v1 data if exists and v2 index is empty
+            if (idx.length === 0) {
+                const currentKey = getCurrentMonthKey();
+                let migrated = null;
+                try {
+                    const legacyRaw = localStorage.getItem(LEGACY_V1_KEY);
+                    if (legacyRaw) {
+                        const old = JSON.parse(legacyRaw);
+                        migrated = {
+                            monthKey: currentKey,
+                            monthLabel: formatMonthLabel(currentKey),
+                            salary: Number(old.salary) || 0,
+                            currency: old.currency || 'ج.م',
+                            fixedExpenses: Array.isArray(old.fixedExpenses) ? old.fixedExpenses : JSON.parse(JSON.stringify(DEFAULT_FIXED_TEMPLATE)),
+                            extraExpenses: Array.isArray(old.extraExpenses) ? old.extraExpenses : []
+                        };
+                    }
+                } catch {}
+                activeMonthKey = currentKey;
+                monthData = migrated || createEmptyMonth(currentKey);
+                saveCurrentMonth();
+                return;
+            }
+
+            const savedActive = localStorage.getItem(ACTIVE_MONTH_KEY);
+            activeMonthKey = (savedActive && idx.includes(savedActive)) ? savedActive : idx[0];
+            monthData = loadMonthData(activeMonthKey) || createEmptyMonth(activeMonthKey);
+        }
+
+        function populateMonthSelector() {
+            const sel = document.getElementById('month-selector');
+            const idx = getMonthsIndex();
+            sel.innerHTML = idx.map(k => `<option value="${k}" ${k === activeMonthKey ? 'selected' : ''}>${formatMonthLabel(k)} (${k})</option>`).join('');
+        }
+
+        function onMonthChange(newKey) {
+            if (!newKey) return;
+            activeMonthKey = newKey;
+            monthData = loadMonthData(newKey) || createEmptyMonth(newKey);
+            localStorage.setItem(ACTIVE_MONTH_KEY, activeMonthKey);
+            renderAll();
+            showToast(`تم فتح شهر ${formatMonthLabel(newKey)}`);
+        }
+
+        function openNewMonthModal() {
+            const [y, m] = activeMonthKey.split('-').map(Number);
+            const nextDate = new Date(y, m, 1); // m is 0-indexed next month
+            const ny = nextDate.getFullYear();
+            const nm = String(nextDate.getMonth() + 1).padStart(2, '0');
+            document.getElementById('new-month-input').value = `${ny}-${nm}`;
+            openModal('new-month-modal');
+        }
+
+        function confirmNewMonth() {
+            const newKey = document.getElementById('new-month-input').value;
+            if (!newKey) return;
+            const copySalary = document.getElementById('new-month-copy-salary').checked;
+
+            // Ensure current month is saved in archive
+            saveCurrentMonth();
+
+            // Check if target month already exists
+            const existing = loadMonthData(newKey);
+            if (existing) {
+                activeMonthKey = newKey;
+                monthData = existing;
+                showToast(`تم الانتقال إلى شهر ${formatMonthLabel(newKey)} الموجود مسبقاً`);
+            } else {
+                const newSalary = copySalary ? (monthData.salary || 0) : 0;
+                monthData = createEmptyMonth(newKey, monthData.fixedExpenses, newSalary);
+                activeMonthKey = newKey;
+                saveCurrentMonth();
+                showToast(`تم بدء شهر ${formatMonthLabel(newKey)} وحفظ السابق في الأرشيف`);
+            }
+
+            closeModal('new-month-modal');
+            renderAll();
+        }
+
+        // Tabs & Modals
+        function switchTab(tabId) {
+            document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
+            document.getElementById('tab-' + tabId).classList.add('active');
+
+            document.querySelectorAll('.nav-btn').forEach(btn => {
+                if (btn.dataset.tab === tabId) {
+                    btn.classList.add('text-brand-600', 'font-bold');
+                    btn.classList.remove('text-slate-400', 'font-semibold');
+                } else {
+                    btn.classList.remove('text-brand-600', 'font-bold');
+                    btn.classList.add('text-slate-400', 'font-semibold');
+                }
+            });
+            renderAll();
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        function openModal(id) {
+            const el = document.getElementById(id);
+            el.classList.remove('hidden');
+            el.classList.add('flex');
+        }
+        function closeModal(id) {
+            const el = document.getElementById(id);
+            el.classList.add('hidden');
+            el.classList.remove('flex');
+        }
+
+        // Salary Actions
+        function openSalaryModal() {
+            document.getElementById('modal-salary-input').value = monthData.salary || '';
+            document.getElementById('modal-currency-input').value = monthData.currency || getCurrency();
+            openModal('salary-modal');
+        }
+
+        function saveSalary() {
+            const val = parseFloat(document.getElementById('modal-salary-input').value) || 0;
+            const cur = document.getElementById('modal-currency-input').value.trim() || 'ج.م';
+            monthData.salary = val;
+            monthData.currency = cur;
+            localStorage.setItem(CURRENCY_KEY, cur);
+            saveCurrentMonth();
+            closeModal('salary-modal');
+            renderAll();
+            showToast('تم تحديث المرتب الشهري');
+        }
+
+        // Fixed Expenses Actions
+        function toggleFixedPaid(id) {
+            const item = monthData.fixedExpenses.find(i => i.id === id);
+            if (item) {
+                item.paid = !item.paid;
+                saveCurrentMonth();
+                renderAll();
+            }
+        }
+
+        function openFixedModal(editId = null) {
+            document.getElementById('fixed-edit-id').value = editId || '';
+            if (editId) {
+                const item = monthData.fixedExpenses.find(i => i.id === editId);
+                document.getElementById('fixed-modal-title').textContent = 'تعديل البند الثابت';
+                document.getElementById('fixed-name-input').value = item.name;
+                document.getElementById('fixed-amount-input').value = item.amount || '';
+            } else {
+                document.getElementById('fixed-modal-title').textContent = 'إضافة بند ثابت جديد';
+                document.getElementById('fixed-name-input').value = '';
+                document.getElementById('fixed-amount-input').value = '';
+            }
+            openModal('fixed-modal');
+        }
+
+        function saveFixedItem() {
+            const editId = document.getElementById('fixed-edit-id').value;
+            const name = document.getElementById('fixed-name-input').value.trim();
+            const amount = parseFloat(document.getElementById('fixed-amount-input').value) || 0;
+            if (!name) return;
+
+            if (editId) {
+                const item = monthData.fixedExpenses.find(i => i.id === editId);
+                if (item) {
+                    item.name = name;
+                    item.amount = amount;
+                }
+                showToast('تم تعديل البند');
+            } else {
+                monthData.fixedExpenses.push({
+                    id: 'f_' + Date.now(),
+                    name,
+                    amount,
+                    paid: false
+                });
+                showToast('تمت إضافة البند الثابت');
+            }
+            saveCurrentMonth();
+            closeModal('fixed-modal');
+            renderAll();
+        }
+
+        function deleteFixedItem(id) {
+            monthData.fixedExpenses = monthData.fixedExpenses.filter(i => i.id !== id);
+            saveCurrentMonth();
+            renderAll();
+            showToast('تم حذف البند');
+        }
+
+        // Daily / Extra Expenses Actions
+        document.getElementById('extra-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            const name = document.getElementById('extra-name').value.trim();
+            const amount = parseFloat(document.getElementById('extra-amount').value) || 0;
+            const category = document.getElementById('extra-category').value;
+            const date = document.getElementById('extra-date').value;
+            const note = document.getElementById('extra-note').value.trim();
+
+            if (!name || amount <= 0) return;
+
+            monthData.extraExpenses.unshift({
+                id: 'e_' + Date.now(),
+                name, amount, category, date, note
+            });
+
+            saveCurrentMonth();
+            this.reset();
+            setTodayDate();
+            renderAll();
+            showToast('تم تسجيل المصروف وخصمه');
+        });
+
+        function deleteExtraItem(id) {
+            monthData.extraExpenses = monthData.extraExpenses.filter(i => i.id !== id);
+            saveCurrentMonth();
+            renderAll();
+            showToast('تم حذف المصروف');
+        }
+
+        function setTodayDate() {
+            const el = document.getElementById('extra-date');
+            if (el) el.value = new Date().toISOString().split('T')[0];
+        }
+
+        // Compute Totals Helper
+        function computeTotals() {
+            const cur = monthData.currency || 'ج.م';
+            const salary = Number(monthData.salary) || 0;
+            const fixedPaidTotal = monthData.fixedExpenses.filter(i => i.paid).reduce((s, i) => s + (Number(i.amount) || 0), 0);
+            const fixedUnpaidTotal = monthData.fixedExpenses.filter(i => !i.paid).reduce((s, i) => s + (Number(i.amount) || 0), 0);
+            const extraTotal = monthData.extraExpenses.reduce((s, i) => s + (Number(i.amount) || 0), 0);
+            const totalSpent = fixedPaidTotal + extraTotal;
+            const remaining = salary - totalSpent;
+            const spentPercent = salary > 0 ? Math.min(100, Math.round((totalSpent / salary) * 100)) : 0;
+            const savingPercent = salary > 0 ? Math.max(0, Math.round((remaining / salary) * 100)) : 0;
+
+            const catTotals = {};
+            if (fixedPaidTotal > 0) catTotals['مصاريف ثابتة'] = fixedPaidTotal;
+            monthData.extraExpenses.forEach(item => {
+                catTotals[item.category] = (catTotals[item.category] || 0) + (Number(item.amount) || 0);
+            });
+
+            return { cur, salary, fixedPaidTotal, fixedUnpaidTotal, extraTotal, totalSpent, remaining, spentPercent, savingPercent, catTotals };
+        }
+
+        // =====================================
+        // 4. Smart JSON Export & Import (Metadata)
+        // =====================================
+        function getAllArchiveData() {
+            const archive = {};
+            getMonthsIndex().forEach(k => {
+                const d = loadMonthData(k);
+                if (d) archive[k] = d;
+            });
+            return archive;
+        }
+
+        function triggerJsonDownload(dataStr) {
+            try {
+                const blob = new Blob([dataStr], { type: 'application/json;charset=utf-8' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `masareefy-${activeMonthKey}-backup.json`;
+                a.style.display = 'none';
+                document.body.appendChild(a);
+                a.click();
+                setTimeout(() => {
+                    if (a.parentNode) document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                }, 1500);
+            } catch (e) {
+                console.error('Download failed:', e);
+            }
+        }
+
+        function exportData() {
+            saveCurrentMonth();
+            const exportedAt = formatDateTimeNow();
+            const payload = {
+                app: 'masareefy',
+                version: 2,
+                monthKey: activeMonthKey,
+                monthLabel: formatMonthLabel(activeMonthKey),
+                exportedAt,
+                currentMonth: monthData,
+                archive: getAllArchiveData()
+            };
+            const dataStr = JSON.stringify(payload, null, 2);
+
+            document.getElementById('export-meta-info').innerHTML =
+                `📅 الشهر: <strong>${payload.monthLabel} (${payload.monthKey})</strong><br>🕒 تاريخ الاستخراج: <strong>${exportedAt}</strong>`;
+            document.getElementById('export-json-text').value = dataStr;
+            openModal('export-modal');
+            triggerJsonDownload(dataStr);
+            showToast('تم تجهيز النسخة الاحتياطية');
+        }
+
+        function copyExportText() {
+            const textarea = document.getElementById('export-json-text');
+            const text = textarea.value;
+            if (!text) return;
+
+            const fallbackCopy = () => {
+                try {
+                    textarea.focus();
+                    textarea.select();
+                    textarea.setSelectionRange(0, text.length);
+                    const ok = document.execCommand('copy');
+                    showToast(ok ? 'تم النسخ بنجاح' : 'تعذر النسخ، انسخ النص يدوياً', !ok);
+                } catch {
+                    showToast('تعذر النسخ، انسخ النص يدوياً', true);
+                }
+            };
+
+            if (navigator.clipboard && navigator.clipboard.writeText) {
+                navigator.clipboard.writeText(text)
+                    .then(() => showToast('تم النسخ بنجاح'))
+                    .catch(fallbackCopy);
+            } else {
+                fallbackCopy();
+            }
+        }
+
+        function openImportModal() {
+            document.getElementById('import-json-text').value = '';
+            openModal('import-modal');
+        }
+
+        function applyImportedJson(rawText) {
+            try {
+                const imported = JSON.parse(rawText.trim());
+                if (!imported || typeof imported !== 'object') {
+                    throw new Error('Invalid');
+                }
+
+                const importedAt = formatDateTimeNow();
+                let targetMonthKey = imported.monthKey || activeMonthKey || getCurrentMonthKey();
+                let targetMonthLabel = imported.monthLabel || formatMonthLabel(targetMonthKey);
+                let exportedAt = imported.exportedAt || 'غير مسجل في الملف القديم';
+
+                if (imported.archive && typeof imported.archive === 'object') {
+                    const idx = getMonthsIndex();
+                    Object.entries(imported.archive).forEach(([k, val]) => {
+                        if (val && Array.isArray(val.fixedExpenses)) {
+                            localStorage.setItem(MONTH_PREFIX + k, JSON.stringify(val));
+                            if (!idx.includes(k)) idx.push(k);
+                        }
+                    });
+                    saveMonthsIndex(idx);
+                }
+
+                if (imported.currentMonth && Array.isArray(imported.currentMonth.fixedExpenses)) {
+                    activeMonthKey = targetMonthKey;
+                    monthData = imported.currentMonth;
+                    saveCurrentMonth();
+                } else if (Array.isArray(imported.fixedExpenses)) {
+                    // Legacy v1 compatibility
+                    activeMonthKey = targetMonthKey;
+                    monthData = {
+                        ...createEmptyMonth(targetMonthKey),
+                        ...imported
+                    };
+                    saveCurrentMonth();
+                } else {
+                    throw new Error('Missing expenses');
+                }
+
+                // Save Last Import Log
+                const log = { monthKey: targetMonthKey, monthLabel: targetMonthLabel, exportedAt, importedAt };
+                localStorage.setItem(LAST_IMPORT_KEY, JSON.stringify(log));
+
+                closeModal('import-modal');
+                renderAll();
+
+                document.getElementById('import-result-message').innerHTML =
+                    `تم استيراد بيانات شهر <strong>${targetMonthLabel}</strong><br>` +
+                    `تاريخ الاستخراج: <strong>${exportedAt}</strong><br>` +
+                    `وتاريخ الاستيراد: <strong>${importedAt}</strong>`;
+                openModal('import-result-modal');
+            } catch (err) {
+                showToast('ملف أو نص النسخة الاحتياطية غير صالح', true);
+            }
+        }
+
+        function importFromText() {
+            const text = document.getElementById('import-json-text').value;
+            if (!text.trim()) return showToast('يرجى لصق النص أولاً', true);
+            applyImportedJson(text);
+        }
+
+        function importData(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            const reader = new FileReader();
+            reader.onload = (e) => applyImportedJson(e.target.result);
+            reader.readAsText(file);
+            event.target.value = '';
+        }
+
+        // =====================================
+        // 5. Export Report as PNG Image (Canvas)
+        // =====================================
+        function drawRoundRect(ctx, x, y, w, h, r) {
+            ctx.beginPath();
+            ctx.moveTo(x + r, y);
+            ctx.arcTo(x + w, y, x + w, y + h, r);
+            ctx.arcTo(x + w, y + h, x, y + h, r);
+            ctx.arcTo(x, y + h, x, y, r);
+            ctx.arcTo(x, y, x + w, y, r);
+            ctx.closePath();
+        }
+
+        function exportReportImage() {
+            const t = computeTotals();
+            const monthLabel = formatMonthLabel(activeMonthKey);
+            const nowStr = formatDateTimeNow();
+
+            // Gather table rows (paid fixed + top daily)
+            const rows = [];
+            monthData.fixedExpenses.filter(i => i.paid || i.amount > 0).slice(0, 6).forEach(i => {
+                rows.push({
+                    title: i.name,
+                    cat: i.paid ? 'ثابت (مدفوع)' : 'ثابت (غير مدفوع)',
+                    amount: formatNum(i.amount) + ' ' + t.cur,
+                    paid: i.paid
+                });
+            });
+            monthData.extraExpenses.slice(0, 6).forEach(i => {
+                rows.push({
+                    title: i.name,
+                    cat: i.category,
+                    amount: formatNum(i.amount) + ' ' + t.cur,
+                    paid: true
+                });
+            });
+
+            const cats = Object.entries(t.catTotals).filter(([_, v]) => v > 0).sort((a, b) => b[1] - a[1]);
+            const W = 900;
+            const rowH = 44;
+            const chartH = Math.max(120, cats.length * 46 + 40);
+            const tableH = Math.max(90, rows.length * rowH + 64);
+            const H = 430 + chartH + tableH + 90;
+
+            const canvas = document.createElement('canvas');
+            canvas.width = W;
+            canvas.height = H;
+            const ctx = canvas.getContext('2d');
+            const font = 'Cairo, system-ui, -apple-system, Tahoma, Arial, sans-serif';
+
+            // Background
+            ctx.fillStyle = '#f4f7f6';
+            ctx.fillRect(0, 0, W, H);
+
+            // Header Banner
+            const grad = ctx.createLinearGradient(0, 0, W, 170);
+            grad.addColorStop(0, '#0f172a');
+            grad.addColorStop(1, '#064e3b');
+            ctx.fillStyle = grad;
+            ctx.fillRect(0, 0, W, 170);
+
+            ctx.direction = 'rtl';
+            ctx.textAlign = 'right';
+            ctx.fillStyle = '#ffffff';
+            ctx.font = `800 38px ${font}`;
+            ctx.fillText('تقرير مصاريفي الشهري', W - 45, 72);
+
+            ctx.fillStyle = '#34d399';
+            ctx.font = `700 22px ${font}`;
+            ctx.fillText(`الشهر: ${monthLabel}   |   المستخدم: ${AUTH_USER}`, W - 45, 114);
+
+            ctx.fillStyle = '#cbd5e1';
+            ctx.font = `500 17px ${font}`;
+            ctx.fillText(`تاريخ استخراج التقرير: ${nowStr}`, W - 45, 146);
+
+            // 4 Summary Cards
+            const cards = [
+                { label: 'المرتب الشهري', val: `${formatNum(t.salary)} ${t.cur}`, bg: '#ffffff', fg: '#0f172a', lbl: '#64748b' },
+                { label: 'إجمالي المصاريف', val: `${formatNum(t.totalSpent)} ${t.cur}`, bg: '#fff1f2', fg: '#be123c', lbl: '#e11d48' },
+                { label: 'المتبقي الفعلي', val: `${formatNum(t.remaining)} ${t.cur}`, bg: '#ecfdf5', fg: '#047857', lbl: '#059669' },
+                { label: 'نسبة الادخار', val: `${t.savingPercent}%`, bg: '#0f172a', fg: '#34d399', lbl: '#cbd5e1' }
+            ];
+            const cardW = 192;
+            const gap = 16;
+            const startX = W - 45 - cardW;
+            cards.forEach((c, idx) => {
+                const x = startX - idx * (cardW + gap);
+                const y = 198;
+                drawRoundRect(ctx, x, y, cardW, 125, 18);
+                ctx.fillStyle = c.bg;
+                ctx.fill();
+                ctx.strokeStyle = '#e2e8f0';
+                ctx.lineWidth = 1.5;
+                ctx.stroke();
+
+                ctx.textAlign = 'right';
+                ctx.fillStyle = c.lbl;
+                ctx.font = `700 16px ${font}`;
+                ctx.fillText(c.label, x + cardW - 18, y + 40);
+
+                ctx.fillStyle = c.fg;
+                ctx.font = `800 24px ${font}`;
+                ctx.fillText(c.val, x + cardW - 18, y + 88);
+            });
+
+            // Bar Breakdown (Fixed vs Daily)
+            const subY = 352;
+            ctx.fillStyle = '#475569';
+            ctx.font = `700 18px ${font}`;
+            ctx.textAlign = 'right';
+            ctx.fillText(`الثابت المدفوع: ${formatNum(t.fixedPaidTotal)} ${t.cur}   •   المصاريف اليومية: ${formatNum(t.extraTotal)} ${t.cur}   •   نسبة الصرف: ${t.spentPercent}%`, W - 45, subY);
+
+            // Chart Section
+            let curY = 380;
+            drawRoundRect(ctx, 45, curY, W - 90, chartH, 20);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = `800 21px ${font}`;
+            ctx.textAlign = 'right';
+            ctx.fillText('التحليل البياني لتوزيع المصاريف', W - 70, curY + 38);
+
+            const barColors = ['#059669', '#0f172a', '#e11d48', '#f59e0b', '#6366f1', '#14b8a6'];
+            if (cats.length === 0) {
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = `600 18px ${font}`;
+                ctx.textAlign = 'center';
+                ctx.fillText('لا توجد مصاريف مسجلة في هذا الشهر بعد', W / 2, curY + 85);
+            } else {
+                const maxVal = Math.max(...cats.map(c => c[1]), 1);
+                cats.forEach(([cat, val], idx) => {
+                    const y = curY + 62 + idx * 46;
+                    const pct = t.totalSpent > 0 ? Math.round((val / t.totalSpent) * 100) : 0;
+
+                    ctx.textAlign = 'right';
+                    ctx.fillStyle = '#334155';
+                    ctx.font = `700 17px ${font}`;
+                    ctx.fillText(cat, W - 70, y + 18);
+
+                    const barMaxW = 460;
+                    const barX = 195;
+                    drawRoundRect(ctx, barX, y + 3, barMaxW, 20, 10);
+                    ctx.fillStyle = '#f1f5f9';
+                    ctx.fill();
+
+                    const fillW = Math.max(12, (val / maxVal) * barMaxW);
+                    drawRoundRect(ctx, barX + (barMaxW - fillW), y + 3, fillW, 20, 10);
+                    ctx.fillStyle = barColors[idx % barColors.length];
+                    ctx.fill();
+
+                    ctx.textAlign = 'left';
+                    ctx.fillStyle = '#0f172a';
+                    ctx.font = `700 16px ${font}`;
+                    ctx.fillText(`${formatNum(val)} ${t.cur} (${pct}%)`, 68, y + 18);
+                });
+            }
+
+            // Table Section
+            curY += chartH + 24;
+            drawRoundRect(ctx, 45, curY, W - 90, tableH, 20);
+            ctx.fillStyle = '#ffffff';
+            ctx.fill();
+            ctx.strokeStyle = '#e2e8f0';
+            ctx.stroke();
+
+            ctx.fillStyle = '#0f172a';
+            ctx.font = `800 21px ${font}`;
+            ctx.textAlign = 'right';
+            ctx.fillText('جدول أهم البنود والمصاريف', W - 70, curY + 38);
+
+            if (rows.length === 0) {
+                ctx.fillStyle = '#94a3b8';
+                ctx.font = `600 17px ${font}`;
+                ctx.textAlign = 'center';
+                ctx.fillText('لا توجد بنود لعرضها حالياً', W / 2, curY + 78);
+            } else {
+                rows.forEach((r, idx) => {
+                    const y = curY + 56 + idx * rowH;
+                    if (idx % 2 === 0) {
+                        ctx.fillStyle = '#f8fafc';
+                        ctx.fillRect(62, y, W - 124, rowH - 6);
+                    }
+                    ctx.textAlign = 'right';
+                    ctx.fillStyle = r.paid ? '#0f172a' : '#64748b';
+                    ctx.font = `700 16px ${font}`;
+                    ctx.fillText(r.title, W - 76, y + 25);
+
+                    ctx.textAlign = 'center';
+                    ctx.fillStyle = '#475569';
+                    ctx.font = `600 15px ${font}`;
+                    ctx.fillText(r.cat, W / 2, y + 25);
+
+                    ctx.textAlign = 'left';
+                    ctx.fillStyle = r.paid ? '#047857' : '#e11d48';
+                    ctx.font = `800 16px ${font}`;
+                    ctx.fillText(r.amount, 76, y + 25);
+                });
+            }
+
+            // Footer
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#94a3b8';
+            ctx.font = `600 15px ${font}`;
+            ctx.fillText('تم إنشاء هذا التقرير تلقائياً عبر تطبيق مصاريفي (يعمل أوف لاين)', W / 2, H - 24);
+
+            const dataUrl = canvas.toDataURL('image/png');
+            const imgEl = document.getElementById('report-preview-img');
+            const dlLink = document.getElementById('report-download-link');
+            imgEl.src = dataUrl;
+            dlLink.href = dataUrl;
+            dlLink.download = `masareefy-report-${activeMonthKey}.png`;
+
+            openModal('image-preview-modal');
+
+            // Auto download attempt
+            try {
+                dlLink.click();
+            } catch {}
+            showToast('تم تجهيز التقرير المصور بنجاح');
+        }
+
+        // =====================================
+        // Render Engine
+        // =====================================
+        function renderAll() {
+            populateMonthSelector();
+            const t = computeTotals();
+            const mLabel = formatMonthLabel(activeMonthKey);
+
+            document.querySelectorAll('.currency-label').forEach(el => el.textContent = t.cur);
+            document.querySelectorAll('.active-month-label').forEach(el => el.textContent = mLabel);
+
+            // Dashboard
+            document.getElementById('dash-salary').textContent = formatNum(t.salary);
+            document.getElementById('dash-remaining').textContent = formatNum(t.remaining);
+            document.getElementById('dash-saving-pct-badge').textContent = `${t.savingPercent}%`;
+            document.getElementById('dash-total-spent').textContent = `${formatNum(t.totalSpent)} ${t.cur}`;
+            document.getElementById('dash-fixed-paid').textContent = `${formatNum(t.fixedPaidTotal)} ${t.cur}`;
+            document.getElementById('dash-extra-total').textContent = `${formatNum(t.extraTotal)} ${t.cur}`;
+            document.getElementById('dash-percent').textContent = `${t.spentPercent}%`;
+
+            const prog = document.getElementById('dash-progress');
+            prog.style.width = t.spentPercent + '%';
+            prog.className = 'h-full rounded-full transition-all duration-500 ' +
+                (t.spentPercent >= 90 ? 'bg-rose-500' : t.spentPercent >= 70 ? 'bg-amber-500' : 'bg-brand-500');
+
+            const tipEl = document.getElementById('dash-tip');
+            if (t.salary <= 0) {
+                tipEl.textContent = 'اضغط على زر "المرتب" بالأعلى لإدخال مرتبك الشهري لهذا الشهر.';
+            } else if (t.remaining < 0) {
+                tipEl.textContent = 'تحذير: مصاريفك تجاوزت المرتب! راجع المصاريف اليومية فوراً.';
+            } else if (t.spentPercent >= 80) {
+                tipEl.textContent = 'اقتربت من استهلاك المرتب، ركز الآن على الالتزامات الضرورية فقط.';
+            } else {
+                tipEl.textContent = `ممتاز! متبقي لك ${formatNum(t.remaining)} ${t.cur} بنسبة ادخار ${t.savingPercent}%.`;
+            }
+
+            // Home Fixed Preview
+            const previewEl = document.getElementById('home-fixed-preview');
+            const topFixed = [...monthData.fixedExpenses].sort((a, b) => a.paid - b.paid).slice(0, 4);
+            previewEl.innerHTML = topFixed.map(item => `
+                <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50 border border-slate-100">
+                    <label class="custom-checkbox flex items-center gap-2.5 cursor-pointer flex-1">
+                        <input type="checkbox" class="hidden" ${item.paid ? 'checked' : ''} onchange="toggleFixedPaid('${item.id}')">
+                        <div class="w-5 h-5 rounded-md border-2 border-slate-300 flex items-center justify-center transition-all shrink-0 bg-white">
+                            <svg class="w-3.5 h-3.5 text-white scale-0 opacity-0 transition-all" fill="none" stroke="currentColor" stroke-width="3" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                        </div>
+                        <span class="text-xs font-bold ${item.paid ? 'item-done' : 'text-slate-800'}">${item.name}</span>
+                    </label>
+                    <span class="text-xs font-extrabold ${item.paid ? 'text-slate-400 line-through' : 'text-slate-700'}">${formatNum(item.amount)} ${t.cur}</span>
+                </div>
+            `).join('');
+
+            // Full Fixed List
+            document.getElementById('fixed-paid-total').textContent = formatNum(t.fixedPaidTotal);
+            document.getElementById('fixed-unpaid-total').textContent = formatNum(t.fixedUnpaidTotal);
+            document.getElementById('fixed-list').innerHTML = monthData.fixedExpenses.map(item => `
+                <div class="bg-white rounded-2xl p-3.5 shadow-sm border ${item.paid ? 'border-brand-100 bg-brand-50/30' : 'border-slate-100'} flex items-center justify-between gap-2 transition">
+                    <label class="custom-checkbox flex items-center gap-3 cursor-pointer flex-1">
+                        <input type="checkbox" class="hidden" ${item.paid ? 'checked' : ''} onchange="toggleFixedPaid('${item.id}')">
+                        <div class="w-7 h-7 rounded-xl border-2 border-slate-300 flex items-center justify-center transition-all shrink-0 bg-white shadow-inner">
+                            <svg class="w-4 h-4 text-white scale-0 opacity-0 transition-all" fill="none" stroke="currentColor" stroke-width="3.5" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" d="M5 13l4 4L19 7"/></svg>
+                        </div>
+                        <div class="flex flex-col">
+                            <span class="text-sm font-bold ${item.paid ? 'item-done' : 'text-slate-900'}">${item.name}</span>
+                            <span class="text-xs font-extrabold ${item.paid ? 'text-brand-600' : 'text-slate-500'}">${formatNum(item.amount)} ${t.cur} ${item.paid ? '• تم الدفع' : ''}</span>
+                        </div>
+                    </label>
+                    <div class="flex items-center gap-1">
+                        <button onclick="openFixedModal('${item.id}')" class="p-2 text-slate-400 hover:text-slate-700 hover:bg-slate-100 rounded-xl transition">
+                            <i data-lucide="pencil" class="w-4 h-4"></i>
+                        </button>
+                        <button onclick="deleteFixedItem('${item.id}')" class="p-2 text-slate-400 hover:text-rose-600 hover:bg-rose-50 rounded-xl transition">
+                            <i data-lucide="trash-2" class="w-4 h-4"></i>
+                        </button>
+                    </div>
+                </div>
+            `).join('');
+
+            // Extra Expenses List
+            document.getElementById('extra-total-display').textContent = formatNum(t.extraTotal);
+            const extraEl = document.getElementById('extra-list');
+            if (monthData.extraExpenses.length === 0) {
+                extraEl.innerHTML = `<div class="bg-white rounded-2xl p-6 text-center text-xs text-slate-400 border border-dashed border-slate-200">لا توجد مصاريف يومية مسجلة لهذا الشهر.</div>`;
+            } else {
+                extraEl.innerHTML = monthData.extraExpenses.map(item => `
+                    <div class="bg-white rounded-2xl p-3 shadow-sm border border-slate-100 flex items-center justify-between gap-2">
+                        <div class="flex flex-col min-w-0">
+                            <span class="text-sm font-bold text-slate-800 truncate">${item.name}</span>
+                            <div class="flex flex-wrap items-center gap-1.5 text-[11px] text-slate-400 mt-0.5">
+                                <span class="bg-slate-100 text-slate-600 px-2 py-0.5 rounded-md font-semibold">${item.category}</span>
+                                <span>${item.date}</span>
+                                ${item.note ? `<span class="text-slate-500">• ${item.note}</span>` : ''}
+                            </div>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <span class="text-sm font-extrabold text-rose-600">-${formatNum(item.amount)}</span>
+                            <button onclick="deleteExtraItem('${item.id}')" class="p-1.5 text-slate-300 hover:text-rose-500 hover:bg-rose-50 rounded-lg transition">
+                                <i data-lucide="trash-2" class="w-4 h-4"></i>
+                            </button>
+                        </div>
+                    </div>
+                `).join('');
+            }
+
+            // Reports
+            document.getElementById('report-saving-badge').textContent = `${t.savingPercent}%`;
+            document.getElementById('report-saving-amount').textContent = `${formatNum(Math.max(0, t.remaining))} ${t.cur}`;
+            const adviceEl = document.getElementById('report-advice');
+            if (t.salary <= 0) {
+                adviceEl.textContent = 'أدخل مرتبك الشهري للحصول على تحليل دقيق لنسبة الادخار.';
+            } else if (t.savingPercent >= 20) {
+                adviceEl.textContent = 'أداء رائع جداً! أنت تحقق قاعدة الادخار الذهبية (20% أو أكثر).';
+            } else if (t.savingPercent > 0) {
+                adviceEl.textContent = 'جيد، يمكنك زيادة ادخارك بمراجعة أعلى الفئات صرفاً بالأسفل.';
+            } else {
+                adviceEl.textContent = 'لا يوجد فائض للادخار حالياً. حاول تقليل المصاريف اليومية.';
+            }
+
+            const repCats = document.getElementById('reports-categories');
+            if (t.totalSpent === 0) {
+                repCats.innerHTML = `<p class="text-xs text-slate-400 text-center py-4">لم يتم صرف أي مبالغ بعد لعرض التحليل.</p>`;
+            } else {
+                repCats.innerHTML = Object.entries(t.catTotals)
+                    .sort((a, b) => b[1] - a[1])
+                    .map(([cat, val]) => {
+                        const pct = Math.round((val / t.totalSpent) * 100);
+                        return `
+                            <div class="space-y-1">
+                                <div class="flex justify-between text-xs font-bold">
+                                    <span class="text-slate-700">${cat}</span>
+                                    <span class="text-slate-900">${formatNum(val)} ${t.cur} <span class="text-slate-400 font-normal">(${pct}%)</span></span>
+                                </div>
+                                <div class="w-full h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                                    <div class="h-full bg-brand-600 rounded-full" style="width: ${pct}%"></div>
+                                </div>
+                            </div>
+                        `;
+                    }).join('');
+            }
+
+            // Last Import Box
+            const lastImportBox = document.getElementById('last-import-box');
+            try {
+                const rawLog = localStorage.getItem(LAST_IMPORT_KEY);
+                if (rawLog) {
+                    const log = JSON.parse(rawLog);
+                    document.getElementById('last-import-details').innerHTML =
+                        `الشهر: <strong>${log.monthLabel}</strong> • استُخرجت: <strong>${log.exportedAt}</strong><br>تم الاستيراد: <strong>${log.importedAt}</strong>`;
+                    lastImportBox.classList.remove('hidden');
+                } else {
+                    lastImportBox.classList.add('hidden');
+                }
+            } catch {
+                lastImportBox.classList.add('hidden');
+            }
+
+            lucide.createIcons();
+        }
+
+        // Boot
+        window.onload = function() {
+            if (checkAuth()) {
+                showApp();
+            } else {
+                lucide.createIcons();
+            }
+        };
+    </script>
+</body>
+</html>
