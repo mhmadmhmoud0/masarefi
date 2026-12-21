@@ -631,13 +631,32 @@
             monthData.salary = 0;
             if (!firestoreDb) return 0;
             try {
-                const snap = await getPrivateSalaryRef(key).get();
-                if (snap.exists) {
-                    const value = Number((snap.data() || {}).salary) || 0;
-                    monthData.salary = value;
+                const privateRef = getPrivateSalaryRef(key);
+                const privateSnap = await privateRef.get();
+                if (privateSnap.exists) {
+                    monthData.salary = Number((privateSnap.data() || {}).salary) || 0;
+                } else {
+                    // One-time migration: recover an older salary stored in the shared month document.
+                    const sharedSnap = await getMonthDocRef(key).get();
+                    const sharedData = sharedSnap.exists ? (sharedSnap.data() || {}) : {};
+                    if (Object.prototype.hasOwnProperty.call(sharedData, 'salary')) {
+                        const legacySalary = Number(sharedData.salary) || 0;
+                        await privateRef.set({
+                            salary: legacySalary,
+                            updatedAt: Date.now(),
+                            ownerUid: currentUser.uid
+                        }, { merge: true });
+                        await getMonthDocRef(key).set({
+                            salary: firebase.firestore.FieldValue.delete()
+                        }, { merge: true });
+                        monthData.salary = legacySalary;
+                        showToast('تم استرجاع المرتب ونقله للبيانات الخاصة');
+                    }
                 }
             } catch (err) {
-                console.warn('Private salary unavailable; using this device cache.', err);
+                console.error('Private salary load/migration failed:', err);
+                const code = err && err.code ? err.code : 'unknown';
+                showToast('تعذر استرجاع المرتب (' + code + ')', true);
             }
             renderAll();
             return monthData.salary;
@@ -647,8 +666,8 @@
             delete safe.salary;
             return safe;
         }
-        function saveMonth(syncRemote = true) {
-            if (!monthData || !activeMonthKey) return;
+        async function saveMonth(syncRemote = true) {
+            if (!monthData || !activeMonthKey) return false;
             monthData.monthKey = activeMonthKey;
             monthData.monthLabel = formatMonthLabel(activeMonthKey);
             monthData.updatedAt = Date.now();
@@ -658,22 +677,31 @@
             const idx = getMonthsIndex();
             if (!idx.includes(activeMonthKey)) { idx.push(activeMonthKey); saveMonthsIndex(idx); }
 
-            if (syncRemote && firestoreDb && !isRemoteApplying) {
-                const writes = [getMonthDocRef(activeMonthKey).set({
+            if (!syncRemote || !firestoreDb || isRemoteApplying) return true;
+            try {
+                // Save private salary first, then remove any legacy salary from shared data.
+                if (isAdmin()) {
+                    await getPrivateSalaryRef(activeMonthKey).set({
+                        salary: Number(monthData.salary) || 0,
+                        updatedAt: Date.now(),
+                        ownerUid: currentUser.uid
+                    }, { merge: true });
+                }
+                await getMonthDocRef(activeMonthKey).set({
                     ...shared,
-                    salary: firebase.firestore.FieldValue.delete()
-                }, { merge: true })];
-                if (isAdmin()) writes.push(getPrivateSalaryRef(activeMonthKey).set({
-                    salary: Number(monthData.salary) || 0,
-                    updatedAt: Date.now(),
-                    ownerUid: currentUser.uid
-                }, { merge: true }));
-                Promise.all(writes).then(() => {
-                    setSyncBadge(true);
-                    firestoreDb.collection('masarefi').doc('_index').set({
-                        months: getMonthsIndex(), activeMonthKey, updatedAt: Date.now()
-                    }, { merge: true }).catch(() => {});
-                }).catch(() => setSyncBadge(false));
+                    ...(isAdmin() ? { salary: firebase.firestore.FieldValue.delete() } : {})
+                }, { merge: true });
+                await firestoreDb.collection('masarefi').doc('_index').set({
+                    months: getMonthsIndex(), activeMonthKey, updatedAt: Date.now()
+                }, { merge: true });
+                setSyncBadge(true);
+                return true;
+            } catch (err) {
+                console.error('Cloud save failed:', err);
+                setSyncBadge(false);
+                const code = err && err.code ? err.code : 'unknown';
+                showToast('فشل الحفظ السحابي (' + code + ')', true);
+                return false;
             }
         }
 
