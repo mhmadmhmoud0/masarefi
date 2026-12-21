@@ -797,12 +797,15 @@
 
             document.getElementById('extra-date').value = new Date().toISOString().split('T')[0];
             if (!isAdmin()) monthData.salary = 0;
-            subscribeMonthRemote();
             renderAll();
-            if (isAdmin()) {
-                loadPrivateSalary(activeMonthKey).then(() => saveMonth(true));
-            }
-            syncMonthsIndexFromCloud();
+
+            // Merge the cloud archive before any snapshot handler can write a local-only index.
+            syncMonthsIndexFromCloud().then(() => {
+                subscribeMonthRemote();
+                if (isAdmin()) {
+                    loadPrivateSalary(activeMonthKey).then(() => saveMonth(true));
+                }
+            });
         }
 
         function saveExportPrefs() {
