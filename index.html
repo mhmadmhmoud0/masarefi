@@ -1356,11 +1356,22 @@
         function openShoppingHistory() {
             const archives = monthData.shoppingArchives || [];
             const host = document.getElementById('shopping-history-list');
-            host.innerHTML = archives.map(archive => {
+            host.innerHTML = archives.map((archive, index) => {
                 const names = (archive.items || []).map(item => '<div class="text-xs text-slate-600 py-1">• ' + shoppingSafeText(item.name) + ' <span class="text-slate-400">(' + shoppingSafeText(item.category || 'أخرى') + ')</span></div>').join('');
-                return '<div class="rounded-xl border border-slate-200 p-3 space-y-2"><div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-slate-500">' + shoppingSafeText(archive.date || '') + '</span><strong class="text-sm text-emerald-700">' + formatNum(archive.total) + ' ' + shoppingSafeText(monthData.currency || 'ج.م') + '</strong></div><div class="border-t border-slate-100 pt-2">' + (names || '<span class="text-xs text-slate-400">لا توجد تفاصيل أصناف</span>') + '</div></div>';
+                return '<div class="rounded-xl border border-slate-200 p-3 space-y-2"><div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-slate-500">' + shoppingSafeText(archive.date || '') + '</span><strong class="text-sm text-emerald-700">' + formatNum(archive.total) + ' ' + shoppingSafeText(monthData.currency || 'ج.م') + '</strong></div><div class="border-t border-slate-100 pt-2">' + (names || '<span class="text-xs text-slate-400">لا توجد تفاصيل أصناف</span>') + '</div><div class="flex justify-end border-t border-slate-100 pt-2"><button type="button" onclick="deleteShoppingArchive(' + index + ')" class="text-xs font-bold text-rose-600 bg-rose-50 hover:bg-rose-100 px-3 py-1.5 rounded-lg">مسح الفاتورة</button></div></div>';
             }).join('') || '<p class="text-center text-sm text-slate-400 py-6">لا يوجد أرشيف مشتريات لهذا الشهر حتى الآن.</p>';
             openModal('shopping-history-modal');
+        }
+        function deleteShoppingArchive(index) {
+            const archives = monthData.shoppingArchives || [];
+            if (!Number.isInteger(index) || index < 0 || index >= archives.length) return;
+            if (!window.confirm('هل أنت متأكد من مسح الفاتورة المحددة؟ سيتم حذفها من الهيستوري وخصمها من إجمالي مشتريات الشهر.')) return;
+            archives.splice(index, 1);
+            monthData.shoppingArchives = archives;
+            saveMonth(true);
+            openShoppingHistory();
+            renderAll();
+            showToast('تم مسح الفاتورة المحددة');
         }
         function deleteCartItem(id) {
             monthData.shoppingCart = (monthData.shoppingCart || []).filter(item => item.id !== id);
