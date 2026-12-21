@@ -50,6 +50,35 @@
             #home-summary-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
         }
         @keyframes fadeIn { from { opacity: 0; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+
+        /* Glass dashboard refresh */
+        body { background-color:#f7f8ff; background-image:radial-gradient(ellipse at 8% 8%,rgba(129,140,248,.18) 0%,transparent 38%),radial-gradient(ellipse at 92% 22%,rgba(96,165,250,.16) 0%,transparent 34%),radial-gradient(ellipse at 50% 100%,rgba(216,180,254,.16) 0%,transparent 42%); background-attachment:fixed; }
+        #app-shell > header { color:#37345b; background:rgba(255,255,255,.76)!important; border:1px solid rgba(255,255,255,.85); border-radius:0 0 26px 26px; box-shadow:0 12px 34px rgba(85,78,150,.09); backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px); }
+        #app-shell > header .bg-slate-800\/95 { background:rgba(245,245,255,.64)!important; border-color:rgba(148,143,201,.16)!important; }
+        #app-shell > header .text-white, #app-shell > header .text-slate-200 { color:#4b4772!important; }
+        #app-shell > header .bg-slate-800, #app-shell > header .bg-slate-900 { background:rgba(255,255,255,.72)!important; color:#514b7c!important; border-color:rgba(148,143,201,.2)!important; }
+        #app-shell > header #sync-badge { color:#0f9b78!important; background:rgba(16,185,129,.10)!important; border-color:rgba(16,185,129,.2)!important; }
+        #app-shell > header #user-role-label { color:#827bb1!important; }
+        #app-shell > header #month-selector { color:#514b7c!important; background:rgba(255,255,255,.8)!important; border-color:rgba(148,143,201,.22)!important; }
+        #app-shell > header .max-w-5xl { max-width:1180px; }
+        #app-shell main { max-width:1180px; padding-top:26px; padding-bottom:92px; }
+        #app-shell main .bg-white.rounded-2xl { background:rgba(255,255,255,.72)!important; border-color:rgba(255,255,255,.92)!important; box-shadow:0 12px 32px rgba(82,76,145,.075),inset 0 1px 0 rgba(255,255,255,.9); backdrop-filter:blur(18px); -webkit-backdrop-filter:blur(18px); }
+        #app-shell main .bg-slate-50 { background:rgba(245,246,255,.72)!important; }
+        #app-shell main .border-slate-100, #app-shell main .border-slate-200 { border-color:rgba(148,143,201,.17)!important; }
+        #app-shell main input, #app-shell main select, #app-shell main textarea { border-color:rgba(148,143,201,.25)!important; }
+        #app-shell main button { transition:transform .18s ease,box-shadow .18s ease,filter .18s ease; }
+        #app-shell main button:active { transform:scale(.98); }
+        #app-shell main .bg-brand-600, #app-shell main .bg-brand-500 { box-shadow:0 7px 18px rgba(99,102,241,.18); }
+        #app-shell > nav { background:rgba(255,255,255,.76)!important; border-color:rgba(255,255,255,.9)!important; box-shadow:0 -10px 30px rgba(82,76,145,.08); backdrop-filter:blur(22px); -webkit-backdrop-filter:blur(22px); }
+        #user-avatar { width:42px;height:42px;object-fit:cover;border-radius:15px;border:2px solid rgba(129,140,248,.28);background:#f1f0ff;box-shadow:0 5px 14px rgba(99,102,241,.13); }
+        @media (min-width:900px) {
+          #app-shell > nav { top:18px;right:18px;bottom:18px;left:auto;width:88px;border:1px solid rgba(255,255,255,.9)!important;border-radius:26px; }
+          #app-shell > nav > div { height:100%;display:flex;flex-direction:column;justify-content:center;gap:14px;padding:14px 8px; }
+          #app-shell > nav .nav-btn { min-height:68px;border-radius:18px; }
+          #app-shell main { margin-right:116px;margin-left:auto;padding-bottom:34px; }
+          #app-shell > header { margin-right:116px; }
+        }
+        @media (max-width:899px) { #app-shell > header { position:sticky;top:0; } }
     </style>
 </head>
 <body class="min-h-screen flex flex-col">
@@ -83,12 +112,10 @@
 
     <!-- APP SHELL -->
     <div id="app-shell" class="hidden min-h-screen flex flex-col">
-        <header class="bg-slate-900 text-white sticky top-0 z-30 shadow-md">
+        <header class="sticky top-0 z-30">
             <div class="max-w-5xl mx-auto w-full px-4 py-2.5 flex items-center justify-between gap-2">
                 <div class="flex items-center gap-2 min-w-0">
-                    <div class="w-9 h-9 rounded-xl bg-brand-600 flex items-center justify-center shrink-0">
-                        <i data-lucide="wallet" class="w-5 h-5 text-white"></i>
-                    </div>
+                    <img id="user-avatar" src="./الزوج.png" alt="صورة المستخدم" class="shrink-0">
                     <div class="min-w-0">
                         <div class="flex items-center gap-1.5">
                             <h1 class="text-sm font-extrabold truncate">مصاريفي</h1>
@@ -108,7 +135,7 @@
                 </div>
             </div>
 
-            <div class="bg-slate-800/95 border-t border-slate-700/80">
+            <div class="border-t">
                 <div class="max-w-5xl mx-auto w-full px-4 py-2 flex items-center justify-between gap-2">
                     <span class="text-xs font-bold text-slate-200 flex items-center gap-1 shrink-0">
                         <i data-lucide="calendar-days" class="w-4 h-4 text-brand-400"></i> الشهر:
@@ -991,6 +1018,8 @@
             document.getElementById('login-screen').classList.add('hidden');
             document.getElementById('app-shell').classList.remove('hidden');
             document.getElementById('user-role-label').textContent = currentUser.label;
+            document.getElementById('user-avatar').src = isAdmin() ? './الزوج.png' : './الزوجه.png';
+            document.getElementById('user-avatar').alt = isAdmin() ? 'أفاتار الزوج' : 'أفاتار الزوجة';
 
             document.getElementById('header-salary-btn').classList.toggle('hidden', !isAdmin());
             document.getElementById('new-month-btn').classList.toggle('hidden', !isAdmin());
