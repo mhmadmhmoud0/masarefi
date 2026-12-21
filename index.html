@@ -318,7 +318,7 @@
                     <div id="reports-categories" class="space-y-2.5"></div>
                 </div>
 
-                <!-- Admin-only JSON Backup & Firebase Config -->
+                <!-- Admin-only JSON Backup -->
                 <div id="admin-backup-panel" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-3">
                     <h2 class="text-sm font-bold text-slate-900">النسخ الاحتياطي (JSON)</h2>
                     <div class="grid grid-cols-2 gap-2.5">
@@ -330,16 +330,6 @@
                         </button>
                     </div>
                     <div id="last-import-box" class="hidden bg-emerald-50 border border-emerald-200 rounded-xl p-2.5 text-[11px] text-emerald-900"></div>
-                </div>
-
-                <div id="admin-firebase-panel" class="bg-white rounded-2xl p-4 shadow-sm border border-slate-100 space-y-2.5">
-                    <div class="flex items-center justify-between">
-                        <h2 class="text-sm font-bold text-slate-900">إعدادات المزامنة الفورية (Firebase)</h2>
-                        <button onclick="disconnectFirebase()" class="text-[11px] text-rose-600 font-bold">فصل</button>
-                    </div>
-                    <p class="text-[11px] text-slate-500">الصق كائن إعدادات Firebase (`apiKey`, `projectId`, ...) لربط أجهزة محمود ونهى لحظياً.</p>
-                    <textarea id="firebase-config-input" rows="4" dir="ltr" placeholder='{"apiKey":"...","projectId":"..."}' class="w-full bg-slate-50 border border-slate-200 rounded-xl p-2.5 text-[11px] font-mono"></textarea>
-                    <button onclick="saveAndConnectFirebase()" class="w-full bg-slate-900 text-white font-bold py-2.5 rounded-xl text-xs">حفظ وتفعيل المزامنة الفورية</button>
                 </div>
             </section>
         </main>
@@ -517,13 +507,22 @@
             nohaa:   { pass: '190190',   role: 'member', label: 'nohaa • عضو البيت (صافي المصروفات فقط)' }
         };
         const SESSION_KEY = 'masareefy_session_v3';
-        const FB_CONFIG_KEY = 'masareefy_fb_config_v3';
         const EXPORT_PREFS_KEY = 'masareefy_export_prefs_v3';
         const INDEX_KEY = 'masareefy_months_index_v3';
         const MONTH_PREFIX = 'masareefy_month_v3_';
         const ACTIVE_MONTH_KEY = 'masareefy_active_month_v3';
         const CURRENCY_KEY = 'masareefy_currency_v3';
         const LAST_IMPORT_KEY = 'masareefy_last_import_v3';
+
+        const DEFAULT_FIREBASE_CONFIG = {
+            apiKey: "AIzaSyD4Ry6P23azN6rJQ4Brqak0kTrEOavt1Ik",
+            authDomain: "masarefi-sync.firebaseapp.com",
+            projectId: "masarefi-sync",
+            storageBucket: "masarefi-sync.firebasestorage.app",
+            messagingSenderId: "643008407647",
+            appId: "1:643008407647:web:95b8c4664dfcff6c6213ea",
+            measurementId: "G-MMPY2TTB41"
+        };
 
         const ARABIC_MONTHS = ['يناير','فبراير','مارس','أبريل','مايو','يونيو','يوليو','أغسطس','سبتمبر','أكتوبر','نوفمبر','ديسمبر'];
         const DEFAULT_FIXED = [
@@ -535,7 +534,7 @@
             { id: 'f6', name: 'باقة الموبايل', amount: 0, paid: false }
         ];
 
-        let currentUser = null; // { username, role, label }
+        let currentUser = null;
         let activeMonthKey = '';
         let monthData = null;
         let firestoreDb = null;
@@ -564,7 +563,6 @@
             window._t = setTimeout(() => el.classList.add('hidden'), 2500);
         }
 
-        // Auth
         function getSession() {
             try {
                 const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
@@ -603,7 +601,6 @@
             document.getElementById('login-password').value = '';
         }
 
-        // Storage & Firebase Sync
         function getMonthsIndex() {
             try { return JSON.parse(localStorage.getItem(INDEX_KEY) || '[]'); } catch { return []; }
         }
@@ -640,6 +637,11 @@
                 return { ...createEmptyMonth(key), ...JSON.parse(raw) };
             } catch { return null; }
         }
+
+        function getMonthDocRef(key) {
+            return firestoreDb.collection('masarefi').doc(key);
+        }
+
         function saveMonth(syncRemote = true) {
             if (!monthData || !activeMonthKey) return;
             monthData.monthKey = activeMonthKey;
@@ -651,8 +653,15 @@
             if (!idx.includes(activeMonthKey)) { idx.push(activeMonthKey); saveMonthsIndex(idx); }
 
             if (syncRemote && firestoreDb && !isRemoteApplying) {
-                firestoreDb.collection('masareefy_months').doc(activeMonthKey).set(monthData, { merge: true })
-                    .then(() => setSyncBadge(true))
+                getMonthDocRef(activeMonthKey).set(monthData, { merge: true })
+                    .then(() => {
+                        setSyncBadge(true);
+                        firestoreDb.collection('masarefi').doc('_index').set({
+                            months: getMonthsIndex(),
+                            activeMonthKey,
+                            updatedAt: Date.now()
+                        }, { merge: true }).catch(() => {});
+                    })
                     .catch(() => setSyncBadge(false));
             }
         }
@@ -668,54 +677,52 @@
             }
         }
 
-        function initFirebaseFromStorage() {
-            const raw = localStorage.getItem(FB_CONFIG_KEY);
-            document.getElementById('firebase-config-input').value = raw || '';
-            if (!raw) { setSyncBadge(false); return; }
+        function initFirebaseAuto() {
             try {
-                const cfg = JSON.parse(raw);
-                const app = firebase.apps.length ? firebase.apps[0] : firebase.initializeApp(cfg);
+                const app = firebase.apps.length ? firebase.apps[0] : firebase.initializeApp(DEFAULT_FIREBASE_CONFIG);
                 firestoreDb = app.firestore();
                 firestoreDb.enablePersistence({ synchronizeTabs: true }).catch(() => {});
-                subscribeMonthRemote();
-                setSyncBadge(true);
+                setSyncBadge(navigator.onLine);
+                window.addEventListener('online', () => { setSyncBadge(true); saveMonth(true); });
+                window.addEventListener('offline', () => setSyncBadge(false));
+
+                // Sync months index across devices
+                firestoreDb.collection('masarefi').doc('_index').get().then((doc) => {
+                    if (!doc.exists) return;
+                    const data = doc.data() || {};
+                    if (Array.isArray(data.months) && data.months.length) {
+                        const merged = saveMonthsIndex([...getMonthsIndex(), ...data.months]);
+                        if (!localStorage.getItem(ACTIVE_MONTH_KEY) && data.activeMonthKey && merged.includes(data.activeMonthKey)) {
+                            activeMonthKey = data.activeMonthKey;
+                            localStorage.setItem(ACTIVE_MONTH_KEY, activeMonthKey);
+                            monthData = loadLocalMonth(activeMonthKey) || createEmptyMonth(activeMonthKey);
+                            subscribeMonthRemote();
+                            renderAll();
+                        }
+                    }
+                }).catch(() => {});
             } catch {
                 firestoreDb = null;
                 setSyncBadge(false);
             }
         }
 
-        function saveAndConnectFirebase() {
-            const raw = document.getElementById('firebase-config-input').value.trim();
-            try {
-                JSON.parse(raw);
-                localStorage.setItem(FB_CONFIG_KEY, raw);
-                initFirebaseFromStorage();
-                saveMonth(true);
-                showToast('تم تفعيل المزامنة الفورية');
-            } catch {
-                showToast('صيغة إعدادات Firebase غير صحيحة', true);
-            }
-        }
-
-        function disconnectFirebase() {
-            localStorage.removeItem(FB_CONFIG_KEY);
-            if (firestoreUnsub) { firestoreUnsub(); firestoreUnsub = null; }
-            firestoreDb = null;
-            setSyncBadge(false);
-            showToast('تم الفصل والعمل أوف لاين');
-        }
-
         function subscribeMonthRemote() {
             if (firestoreUnsub) { firestoreUnsub(); firestoreUnsub = null; }
             if (!firestoreDb || !activeMonthKey) return;
-            firestoreUnsub = firestoreDb.collection('masareefy_months').doc(activeMonthKey)
+            firestoreUnsub = getMonthDocRef(activeMonthKey)
                 .onSnapshot((doc) => {
-                    if (!doc.exists) return;
+                    if (!doc.exists) {
+                        if (monthData) saveMonth(true);
+                        return;
+                    }
                     const remote = doc.data();
-                    if (!remote || (monthData && remote.updatedAt <= monthData.updatedAt)) return;
+                    if (!remote) return;
+                    setSyncBadge(true);
+                    if (monthData && Number(remote.updatedAt || 0) <= Number(monthData.updatedAt || 0)) return;
                     isRemoteApplying = true;
                     monthData = { ...createEmptyMonth(activeMonthKey), ...remote };
+                    if (monthData.currency) localStorage.setItem(CURRENCY_KEY, monthData.currency);
                     localStorage.setItem(MONTH_PREFIX + activeMonthKey, JSON.stringify(monthData));
                     renderAll();
                     isRemoteApplying = false;
@@ -729,12 +736,9 @@
             document.getElementById('app-shell').classList.remove('hidden');
             document.getElementById('user-role-label').textContent = currentUser.label;
 
-            // Role visibility
             document.getElementById('header-salary-btn').classList.toggle('hidden', !isAdmin());
             document.getElementById('admin-backup-panel').classList.toggle('hidden', !isAdmin());
-            document.getElementById('admin-firebase-panel').classList.toggle('hidden', !isAdmin());
 
-            // Export prefs
             try {
                 const prefs = JSON.parse(localStorage.getItem(EXPORT_PREFS_KEY) || '{}');
                 document.getElementById('include-daily-avg-export').checked = prefs.includeDailyAvg !== false;
@@ -753,7 +757,7 @@
             }
 
             document.getElementById('extra-date').value = new Date().toISOString().split('T')[0];
-            initFirebaseFromStorage();
+            initFirebaseAuto();
             subscribeMonthRemote();
             renderAll();
         }
@@ -764,7 +768,6 @@
             }));
         }
 
-        // Calculations
         function computeTotals() {
             const cur = monthData.currency || 'ج.م';
             const salary = Number(monthData.salary) || 0;
@@ -776,7 +779,6 @@
             const totalSpent = fixedPaid + varTotal;
             const remaining = salary - totalSpent;
 
-            // Average daily spend across active days in the month (fallback to day-of-month)
             const daySet = new Set();
             (monthData.extraExpenses || []).forEach(e => { if (e.date) daySet.add(e.date); });
             (monthData.shoppingCart || []).forEach(c => { if (c.date) daySet.add(c.date); });
@@ -793,7 +795,6 @@
             return { cur, salary, fixedPaid, fixedUnpaid, cartTotal, extraTotal, varTotal, totalSpent, remaining, dailyAvg, catTotals };
         }
 
-        // Navigation & Modals
         function switchTab(tab) {
             document.querySelectorAll('.tab-content').forEach(el => el.classList.remove('active'));
             document.getElementById('tab-' + tab).classList.add('active');
@@ -808,7 +809,6 @@
         function openModal(id) { const el = document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); }
         function closeModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
 
-        // Month actions
         function onMonthChange(k) {
             activeMonthKey = k;
             monthData = loadLocalMonth(k) || createEmptyMonth(k);
@@ -835,7 +835,6 @@
             renderAll();
         }
 
-        // Salary & Fixed
         function openSalaryModal() {
             if (!isAdmin()) return;
             document.getElementById('modal-salary-input').value = monthData.salary || 0;
@@ -893,7 +892,6 @@
             renderAll();
         }
 
-        // Carrefour To-Do & Smart Cart Transfer
         function quickAddTodo(name) {
             monthData.shoppingTodo.unshift({ id: 't_'+Date.now()+'_'+Math.random().toString(36).slice(2,6), name });
             saveMonth(true);
@@ -949,7 +947,6 @@
             renderAll();
         }
 
-        // Extra Expenses
         document.getElementById('extra-form').addEventListener('submit', (e) => {
             e.preventDefault();
             const name = document.getElementById('extra-name').value.trim();
@@ -970,7 +967,6 @@
             renderAll();
         }
 
-        // Exports: WhatsApp + Detailed PNG (ALL checked items, no truncation) + JSON
         function buildWhatsAppText() {
             const t = computeTotals();
             const includeAvg = document.getElementById('include-daily-avg-export').checked;
@@ -1047,7 +1043,6 @@
             ctx.fillStyle = '#34d399'; ctx.font = `700 20px ${font}`;
             ctx.fillText(`المستخدم: ${currentUser.username}   |   تاريخ الاستخراج: ${formatNow()}`, W - 40, 114);
 
-            // Summary cards (role-aware: nohaa never sees salary or remaining)
             const cards = isAdmin()
                 ? [
                     { l: 'المرتب', v: `${formatNum(t.salary)} ${t.cur}`, bg: '#fff', fg: '#0f172a' },
@@ -1074,7 +1069,6 @@
                 ctx.fillText(c.v, x + cardW - 16, 272);
             });
 
-            // Chart
             let y = 330;
             drawRoundRect(ctx, 40, y, W - 80, chartH, 20);
             ctx.fillStyle = '#fff'; ctx.fill();
@@ -1092,7 +1086,6 @@
                 ctx.textAlign = 'left'; ctx.fillStyle = '#0f172a'; ctx.fillText(`${formatNum(v)} ${t.cur}`, 64, rowY + 16);
             });
 
-            // Full Table (NO truncation of checked items)
             y += chartH + 22;
             drawRoundRect(ctx, 40, y, W - 80, tableH, 20);
             ctx.fillStyle = '#fff'; ctx.fill();
@@ -1154,7 +1147,6 @@
             } catch { showToast('ملف غير صالح', true); }
         }
 
-        // Render
         function renderAll() {
             if (!monthData) return;
             const t = computeTotals();
@@ -1165,7 +1157,6 @@
             const idx = getMonthsIndex();
             document.getElementById('month-selector').innerHTML = idx.map(k => `<option value="${k}" ${k===activeMonthKey?'selected':''}>${formatMonthLabel(k)} (${k})</option>`).join('');
 
-            // Role-aware Home Summary
             const homeGrid = document.getElementById('home-summary-grid');
             if (isAdmin()) {
                 homeGrid.innerHTML = `
@@ -1205,7 +1196,6 @@
                 ? (t.salary > 0 ? `نسبة الصرف ${pct}% • المتبقي ${formatNum(t.remaining)} ${t.cur}` : 'اضغط على زر المرتب لإدخال راتب الشهر.')
                 : `تم صرف ${formatNum(t.totalSpent)} ${t.cur} حتى الآن بمتوسط ${formatNum(t.dailyAvg)} ${t.cur} يومياً.`;
 
-            // Home preview
             document.getElementById('home-fixed-preview').innerHTML = monthData.fixedExpenses.slice(0, 4).map(it => `
                 <div class="flex items-center justify-between p-2 rounded-xl bg-slate-50">
                     <label class="custom-checkbox flex items-center gap-2 cursor-pointer">
@@ -1216,7 +1206,6 @@
                     <span class="text-xs font-extrabold">${formatNum(it.amount)} ${t.cur}</span>
                 </div>`).join('');
 
-            // Fixed tab
             document.getElementById('fixed-paid-total').textContent = formatNum(t.fixedPaid);
             document.getElementById('fixed-unpaid-total').textContent = formatNum(t.fixedUnpaid);
             document.getElementById('fixed-list').innerHTML = monthData.fixedExpenses.map(it => `
@@ -1232,7 +1221,6 @@
                     </div>
                 </div>`).join('');
 
-            // Shopping tab
             document.getElementById('shopping-todo-list').innerHTML = monthData.shoppingTodo.map(it => `
                 <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
                     <span class="text-sm font-bold text-slate-800">${it.name}</span>
@@ -1246,7 +1234,6 @@
                     <div class="flex items-center gap-2"><span class="text-sm font-extrabold text-brand-700">${formatNum(it.total)} ${t.cur}</span><button onclick="deleteCartItem('${it.id}')" class="text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div>
                 </div>`).join('') || `<p class="text-xs text-slate-400 text-center py-2">لا توجد مشتريات في السلة بعد</p>`;
 
-            // Extra tab
             document.getElementById('extra-total-display').textContent = formatNum(t.extraTotal);
             document.getElementById('extra-list').innerHTML = monthData.extraExpenses.map(it => `
                 <div class="bg-white rounded-2xl p-3 border border-slate-100 flex items-center justify-between">
@@ -1254,7 +1241,6 @@
                     <div class="flex items-center gap-2"><span class="text-sm font-extrabold text-rose-600">-${formatNum(it.amount)}</span><button onclick="deleteExtraItem('${it.id}')" class="text-slate-300 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div>
                 </div>`).join('') || `<p class="text-xs text-slate-400 text-center py-4">لا توجد مصاريف يومية</p>`;
 
-            // Reports tab
             document.getElementById('report-badge').textContent = isAdmin() ? `${pct}% صرف` : 'صافي المصروفات';
             document.getElementById('report-primary-metric').textContent = isAdmin()
                 ? `متبقي: ${formatNum(t.remaining)} ${t.cur}`
@@ -1275,26 +1261,7 @@
 
             lucide.createIcons();
         }
-const DEFAULT_FIREBASE_CONFIG = {
-  apiKey: "AIzaSyD4Ry6P23azN6rJQ4Brqak0kTrEOavt1Ik",
-  authDomain: "masarefi-sync.firebaseapp.com",
-  projectId: "masarefi-sync",
-  storageBucket: "masarefi-sync.firebasestorage.app",
-  messagingSenderId: "643008407647",
-  appId: "1:643008407647:web:95b8c4664dfcff6c6213ea",
-  measurementId: "G-MMPY2TTB41"
-};
 
-function getEffectiveFirebaseConfig() {
-  try {
-    const raw = localStorage.getItem("masarefi_firebase_config");
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && parsed.projectId) return parsed;
-    }
-  } catch (_) {}
-  return DEFAULT_FIREBASE_CONFIG;
-}
         window.onload = function() {
             if (getSession()) bootApp();
             else lucide.createIcons();
