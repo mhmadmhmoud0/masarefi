@@ -754,7 +754,9 @@
                     const remote = doc.data();
                     if (!remote) return;
                     setSyncBadge(true);
-                    if (monthData && Number(remote.updatedAt || 0) <= Number(monthData.updatedAt || 0)) return;
+                    const hasLocalMonth = !!localStorage.getItem(MONTH_PREFIX + activeMonthKey);
+                    if (hasLocalMonth && monthData
+                        && Number(remote.updatedAt || 0) <= Number(monthData.updatedAt || 0)) return;
                     isRemoteApplying = true;
                     const salary = isAdmin() ? monthData.salary : 0;
                     monthData = { ...createEmptyMonth(activeMonthKey), ...remote, salary };
@@ -800,6 +802,7 @@
             if (isAdmin()) {
                 loadPrivateSalary(activeMonthKey).then(() => saveMonth(true));
             }
+            syncMonthsIndexFromCloud();
         }
 
         function saveExportPrefs() {
@@ -849,12 +852,62 @@
         function openModal(id) { const el = document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); }
         function closeModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
 
-        function onMonthChange(k) {
+        async function onMonthChange(k) {
+            if (!k || k === activeMonthKey) return;
+            await saveMonth(true);
+            if (firestoreUnsub) { firestoreUnsub(); firestoreUnsub = null; }
+
             activeMonthKey = k;
-            monthData = loadLocalMonth(k) || createEmptyMonth(k);
             localStorage.setItem(ACTIVE_MONTH_KEY, k);
+            const localMonth = loadLocalMonth(k);
+            monthData = localMonth || createEmptyMonth(k);
+
+            if (firestoreDb) {
+                try {
+                    const remoteSnap = await getMonthDocRef(k).get();
+                    if (remoteSnap.exists) {
+                        const remote = remoteSnap.data() || {};
+                        const remoteUpdatedAt = Number(remote.updatedAt) || 0;
+                        const localUpdatedAt = localMonth ? (Number(localMonth.updatedAt) || 0) : 0;
+                        if (!localMonth || remoteUpdatedAt > localUpdatedAt) {
+                            monthData = { ...createEmptyMonth(k), ...remote };
+                            delete monthData.salary;
+                            monthData.salary = 0;
+                            localStorage.setItem(MONTH_PREFIX + k, JSON.stringify(sharedMonthPayload(monthData)));
+                        } else if (localMonth) {
+                            monthData = localMonth;
+                        }
+                        if (isAdmin()) await loadPrivateSalary(k);
+                        if (localMonth && localUpdatedAt > remoteUpdatedAt) await saveMonth(true);
+                    } else if (localMonth) {
+                        await saveMonth(true);
+                    }
+                } catch (err) {
+                    console.error('Cloud month load failed:', err);
+                    showToast('تعذر تحميل بيانات الشهر من السحابة', true);
+                }
+            }
+
             subscribeMonthRemote();
             renderAll();
+        }
+
+        async function syncMonthsIndexFromCloud() {
+            if (!firestoreDb) return;
+            try {
+                const snap = await firestoreDb.collection('masarefi').doc('_index').get();
+                if (!snap.exists) return;
+                const data = snap.data() || {};
+                const cloudMonths = Array.isArray(data.months)
+                    ? data.months.filter(k => /^\\d{4}-\\d{2}$/.test(k))
+                    : [];
+                if (!cloudMonths.length) return;
+                saveMonthsIndex([...getMonthsIndex(), ...cloudMonths]);
+                renderAll();
+            } catch (err) {
+                console.error('Cloud months index load failed:', err);
+                showToast('تعذر تحديث قائمة الشهور من السحابة', true);
+            }
         }
         function openNewMonthModal() {
             const [y, m] = activeMonthKey.split('-').map(Number);
