@@ -768,7 +768,7 @@
             const months = Number(document.getElementById('installment-count').value);
             const amount = Number(document.getElementById('installment-amount').value);
             const startMonth = document.getElementById('installment-start').value;
-            if (!name || !Number.isFinite(principal) || principal <= 0 || !Number.isInteger(months) || months < 1 || months > 240 || !Number.isFinite(amount) || amount <= 0 || !/^\\d{4}-\\d{2}$/.test(startMonth)) { showToast('راجع بيانات القسط وأكمل كل الخانات بشكل صحيح', true); return; }
+            if (!name || !Number.isFinite(principal) || principal <= 0 || !Number.isInteger(months) || months < 1 || months > 240 || !Number.isFinite(amount) || amount <= 0 || !/^\d{4}-\d{2}$/.test(startMonth)) { showToast('راجع بيانات القسط وأكمل كل الخانات بشكل صحيح', true); return; }
             installmentsData.unshift({ id: 'ins_' + Date.now() + '_' + Math.random().toString(36).slice(2,7), name, principal, months, amount, startMonth, payments: {}, createdAt: Date.now() });
             await saveInstallments(); closeModal('installment-modal'); renderAll(); showToast('تم حفظ القسط وسيظهر في شهوره المستحقة');
         }
@@ -894,7 +894,7 @@
 
         function getDueInstallments(monthKey = activeMonthKey) {
             return installmentsData.filter(item => {
-                if (!item || !/^\\d{4}-\\d{2}$/.test(item.startMonth) || !Number.isInteger(Number(item.months))) return false;
+                if (!item || !/^\d{4}-\d{2}$/.test(item.startMonth) || !Number.isInteger(Number(item.months))) return false;
                 const startIndex = Number(item.startMonth.slice(0,4)) * 12 + Number(item.startMonth.slice(5,7)) - 1;
                 const currentIndex = Number(monthKey.slice(0,4)) * 12 + Number(monthKey.slice(5,7)) - 1;
                 return currentIndex >= startIndex && currentIndex < startIndex + Number(item.months);
