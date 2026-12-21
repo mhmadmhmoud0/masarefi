@@ -424,14 +424,6 @@
         <div><label class="block text-xs font-semibold text-slate-600 mb-1">نوع الالتزام</label><select id="installment-type" onchange="toggleAssociationFields()" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"><option value="debt">دين / مديونية</option><option value="installment">قسط مشتريات</option><option value="association">جمعية</option><option value="other">التزام آخر</option></select></div>
         <div><label class="block text-xs font-semibold text-slate-600 mb-1">اسم الجهة أو سبب الالتزام</label><input id="installment-name" type="text" maxlength="80" placeholder="مثال: قسط الغسالة أو جمعية الشغل" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"></div>
         <div><label class="block text-xs font-semibold text-slate-600 mb-1">أصل الدين / إجمالي المبلغ (اختياري)</label><input id="installment-principal" type="number" min="0" step="0.01" inputmode="decimal" placeholder="لو معروف" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"></div>
-        <div id="association-fields" class="hidden rounded-xl border border-emerald-200 bg-emerald-50 p-3 space-y-2">
-          <div class="text-xs font-extrabold text-emerald-800">بيانات قبض الجمعية</div>
-          <div class="grid grid-cols-2 gap-2">
-            <div><label class="block text-xs font-semibold text-slate-600 mb-1">شهر القبض</label><input id="association-payout-month" type="month" class="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2.5 text-sm"></div>
-            <div><label class="block text-xs font-semibold text-slate-600 mb-1">مبلغ القبض (ج.م)</label><input id="association-payout-amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="مثال: 30000" class="w-full bg-white border border-emerald-200 rounded-xl px-3 py-2.5 text-sm"></div>
-          </div>
-          <p class="text-[10px] text-emerald-700">مبلغ القبض هيتضاف للسيولة في الشهر المحدد، ومش هيتحسب مرتب أو مصروف.</p>
-        </div>
         <div class="grid grid-cols-2 gap-2"><div><label class="block text-xs font-semibold text-slate-600 mb-1">بداية الالتزام</label><input id="installment-start" type="month" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">عدد الشهور</label><input id="installment-count" type="number" min="1" max="240" step="1" placeholder="مثال: 7" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm"></div></div>
         <button type="button" onclick="generateInstallmentSchedule()" class="w-full bg-slate-100 text-slate-700 py-2.5 rounded-xl text-xs font-bold">إنشاء جدول الشهور والمبالغ</button>
         <div class="rounded-xl bg-brand-50 border border-brand-100 p-3 space-y-2"><div class="flex items-center justify-between gap-2"><h4 class="text-xs font-extrabold text-brand-900">جدول السداد الشهري</h4><span id="installment-schedule-total" class="text-[10px] font-bold text-brand-700">الإجمالي: 0 ج.م</span></div><p class="text-[10px] text-slate-500">اكتب مبلغ كل شهر بشكل مستقل؛ تقدر تخلي المبالغ مختلفة تمامًا.</p><div id="installment-schedule-rows" class="space-y-2"><p class="text-[11px] text-slate-400">حدد بداية الالتزام وعدد الشهور ثم أنشئ الجدول.</p></div></div>
@@ -838,8 +830,6 @@
             document.getElementById('installment-edit-id').value = '';
             document.getElementById('installment-type').value = 'debt';
             toggleAssociationFields();
-            document.getElementById('association-payout-month').value = activeMonthKey;
-            document.getElementById('association-payout-amount').value = '';
             document.getElementById('installment-name').value = '';
             document.getElementById('installment-principal').value = '';
             document.getElementById('installment-count').value = '';
@@ -848,10 +838,7 @@
             updateInstallmentScheduleTotal(); openModal('installment-modal');
         }
         function toggleAssociationFields() {
-            const isAssociation = document.getElementById('installment-type').value === 'association';
-            document.getElementById('association-fields').classList.toggle('hidden', !isAssociation);
-            if (isAssociation && !document.getElementById('association-payout-month').value)
-                document.getElementById('association-payout-month').value = document.getElementById('installment-start').value || activeMonthKey;
+            // Association payouts are recorded manually in the private additional-income ledger.
         }
         function generateInstallmentSchedule(existingSchedule = null) {
             const start = document.getElementById('installment-start').value;
@@ -877,8 +864,6 @@
             document.getElementById('installment-edit-id').value=id;
             document.getElementById('installment-type').value=item.type||'installment';
             toggleAssociationFields();
-            document.getElementById('association-payout-month').value=item.payoutMonth||schedule[0].month;
-            document.getElementById('association-payout-amount').value=item.payoutAmount||'';
             document.getElementById('installment-name').value=item.name||'';
             document.getElementById('installment-principal').value=item.principal||'';
             document.getElementById('installment-start').value=schedule[0].month;
@@ -891,17 +876,12 @@
             const name=document.getElementById('installment-name').value.trim();
             const raw=document.getElementById('installment-principal').value.trim();
             const principal=raw===''?null:Number(raw);
-            const payoutMonth=document.getElementById('association-payout-month').value;
-            const payoutAmount=Number(document.getElementById('association-payout-amount').value);
             const rows=[...document.querySelectorAll('[data-installment-month]')].map(row=>({month:row.dataset.installmentMonth,amount:Number(row.querySelector('input').value)}));
             if(!name||(principal!==null&&(!Number.isFinite(principal)||principal<0))||!rows.length||rows.some(x=>!Number.isFinite(x.amount)||x.amount<=0)){
                 showToast('اكتب الاسم وتأكد أن لكل شهر مبلغًا أكبر من صفر',true); return;
             }
-            if(type==='association' && (!/^\d{4}-\d{2}$/.test(payoutMonth)||!Number.isFinite(payoutAmount)||payoutAmount<=0)) {
-                showToast('حدد شهر القبض واكتب مبلغ الجمعية بشكل صحيح',true); return;
-            }
             const old=id?installmentsData.find(x=>x.id===id):null;
-            const record={...(old||{}),id:old?old.id:'ins_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type,name,principal,payoutMonth:type==='association'?payoutMonth:null,payoutAmount:type==='association'?payoutAmount:0,schedule:rows,startMonth:rows[0].month,months:rows.length,amount:rows[0].amount,payments:old&&old.payments?old.payments:{},createdAt:old?old.createdAt:Date.now(),updatedAt:Date.now()};
+            const record={...(old||{}),id:old?old.id:'ins_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type,name,principal,schedule:rows,startMonth:rows[0].month,months:rows.length,amount:rows[0].amount,payments:old&&old.payments?old.payments:{},createdAt:old?old.createdAt:Date.now(),updatedAt:Date.now()};
             if(old) installmentsData=installmentsData.map(x=>x.id===id?record:x); else installmentsData.unshift(record);
             await saveInstallments(); closeModal('installment-modal'); renderAll(); showToast(old?'تم تحديث الالتزام وجدول السداد':'تم حفظ الالتزام وجدول السداد');
         }
@@ -1044,8 +1024,7 @@
             const salary = Number(monthData.salary) || 0;
             const previousBalance = Number(monthData.previousBalance) || 0;
             const additionalIncome = isAdmin() ? additionalIncomeTransactions.reduce((sum, item) => sum + (Number(item.amount) || 0), 0) : 0;
-            const associationIncome = installmentsData.filter(i => i.type === 'association' && i.payoutMonth === activeMonthKey).reduce((sum, i) => sum + (Number(i.payoutAmount) || 0), 0);
-            const totalIncome = salary + additionalIncome + associationIncome;
+            const totalIncome = salary + additionalIncome;
             const dueInstallments = getDueInstallments();
             const installmentPaid = dueInstallments.filter(i => i.payments && i.payments[activeMonthKey] === true).reduce((s, i) => s + getInstallmentAmount(i, activeMonthKey), 0);
             const installmentUnpaid = dueInstallments.filter(i => !(i.payments && i.payments[activeMonthKey] === true)).reduce((s, i) => s + getInstallmentAmount(i, activeMonthKey), 0);
@@ -1071,7 +1050,7 @@
                 catTotals[e.category] = (catTotals[e.category] || 0) + (Number(e.amount) || 0);
             });
 
-            return { cur, salary, previousBalance, additionalIncome, associationIncome, totalIncome, available, fixedPaid, fixedUnpaid, installmentPaid, installmentUnpaid, cartTotal, extraTotal, varTotal, totalSpent, remaining, dailyAvg, catTotals };
+            return { cur, salary, previousBalance, additionalIncome, totalIncome, available, fixedPaid, fixedUnpaid, installmentPaid, installmentUnpaid, cartTotal, extraTotal, varTotal, totalSpent, remaining, dailyAvg, catTotals };
         }
 
         function addAdditionalIncome() {
@@ -1377,8 +1356,8 @@
             if (includeAvg) lines.push(`• متوسط الصرف اليومي: *${formatNum(t.dailyAvg)} ${t.cur}/يوم*`);
             if (isAdmin()) {
                 lines.push(`• المرتب الشهري: ${formatNum(t.salary)} ${t.cur}`);
-                if (t.associationIncome > 0) lines.push(`• قبض الجمعية: ${formatNum(t.associationIncome)} ${t.cur}`);
-                lines.push(`• المتاح شامل الرصيد وقبض الجمعية: ${formatNum(t.available)} ${t.cur}`);
+                lines.push(`• إجمالي الدخل: ${formatNum(t.totalIncome)} ${t.cur}`);
+                lines.push(`• المتاح شامل الرصيد السابق: ${formatNum(t.available)} ${t.cur}`);
                 lines.push(`• المتبقي الفعلي: *${formatNum(t.remaining)} ${t.cur}*`);
             }
             if (paidItems.length) {
@@ -1569,8 +1548,7 @@
                 ).join('') || '<p class="text-[11px] text-slate-400 text-center py-2">لا توجد حركات دخل إضافي في الشهر ده</p>';
                 homeGrid.innerHTML =
                     '<div class="bg-white rounded-2xl p-3.5 border border-slate-100"><span class="text-[11px] text-slate-500 font-semibold block">المرتب الشهري</span><div class="text-lg font-extrabold text-slate-900">' + formatNum(t.salary) + '</div><span class="text-[10px] text-slate-400">' + t.cur + '</span></div>' +
-                    '<div class="bg-emerald-50 rounded-2xl p-3.5 border border-emerald-100"><span class="text-[11px] text-emerald-700 font-bold block">قبض الجمعية هذا الشهر</span><div class="text-lg font-extrabold text-emerald-700">' + formatNum(t.associationIncome) + '</div><span class="text-[10px] text-emerald-600">' + t.cur + '</span></div>' +
-                    '<div class="bg-brand-50 rounded-2xl p-3.5 border border-brand-100"><span class="text-[11px] text-brand-700 font-bold block">المتبقي الفعلي</span><div class="text-lg font-extrabold text-brand-700">' + formatNum(t.remaining) + '</div><span class="text-[10px] text-brand-600">' + t.cur + '</span></div>';
+'<div class="bg-brand-50 rounded-2xl p-3.5 border border-brand-100"><span class="text-[11px] text-brand-700 font-bold block">المتبقي الفعلي</span><div class="text-lg font-extrabold text-brand-700">' + formatNum(t.remaining) + '</div><span class="text-[10px] text-brand-600">' + t.cur + '</span></div>';
             } else {
                 homeGrid.innerHTML =
                     '<div class="bg-rose-50 rounded-2xl p-3.5 border border-rose-100"><span class="text-[11px] text-rose-700 font-bold block">صافي المصروفات</span><div class="text-lg font-extrabold text-rose-700">' + formatNum(t.totalSpent) + '</div><span class="text-[10px] text-rose-500">' + t.cur + '</span></div>' +
