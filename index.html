@@ -428,6 +428,11 @@
                 <label for="new-month-salary" class="text-xs font-bold text-slate-600">المرتب الجديد (ج.م)</label>
                 <input type="number" id="new-month-salary" min="0" step="0.01" inputmode="decimal" placeholder="اكتب قيمة المرتب" class="w-full bg-brand-50 border border-brand-200 rounded-xl px-3.5 py-2.5 text-sm font-extrabold text-brand-800">
             </div>
+            <div id="new-month-previous-balance-wrap" class="space-y-1.5">
+                <label for="new-month-previous-balance" class="text-xs font-bold text-slate-600">الرصيد السابق المرحّل (ج.م)</label>
+                <input type="number" id="new-month-previous-balance" step="0.01" inputmode="decimal" placeholder="يُرحّل تلقائيًا من الشهر السابق" class="w-full bg-emerald-50 border border-emerald-200 rounded-xl px-3.5 py-2.5 text-sm font-extrabold text-emerald-800">
+                <p class="text-[10px] text-slate-500">يُملأ تلقائيًا بمتبقي الشهر الحالي، ويمكنك تعديله حسب الرصيد الفعلي.</p>
+            </div>
             <div class="grid grid-cols-2 gap-2">
                 <button onclick="closeModal('new-month-modal')" class="bg-slate-100 py-2.5 rounded-xl text-sm font-bold">إلغاء</button>
                 <button onclick="confirmNewMonth()" class="bg-brand-600 text-white py-2.5 rounded-xl text-sm font-bold">إنشاء</button>
@@ -617,6 +622,7 @@
                 monthKey: key,
                 monthLabel: formatMonthLabel(key),
                 salary: isAdmin() ? (Number(salary) || 0) : 0,
+                previousBalance: 0,
                 currency: localStorage.getItem(CURRENCY_KEY) || 'ج.م',
                 fixedExpenses: templateFixed
                     ? templateFixed.map((x, i) => ({ id: 'f_'+Date.now()+'_'+i, name: x.name, amount: Number(x.amount)||0, paid: false }))
@@ -640,7 +646,9 @@
                 const parsed = JSON.parse(raw);
                 const safe = { ...createEmptyMonth(key), ...parsed };
                 delete safe.salary;
+                delete safe.previousBalance;
                 safe.salary = 0;
+                safe.previousBalance = 0;
                 return safe;
             } catch { return null; }
         }
@@ -654,12 +662,15 @@
         async function loadPrivateSalary(key) {
             if (!isAdmin()) return 0;
             monthData.salary = 0;
+            monthData.previousBalance = 0;
             if (!firestoreDb) return 0;
             try {
                 const privateRef = getPrivateSalaryRef(key);
                 const privateSnap = await privateRef.get();
                 if (privateSnap.exists) {
-                    monthData.salary = Number((privateSnap.data() || {}).salary) || 0;
+                    const privateData = privateSnap.data() || {};
+                    monthData.salary = Number(privateData.salary) || 0;
+                    monthData.previousBalance = Number(privateData.previousBalance) || 0;
                 } else {
                     // One-time migration: recover an older salary stored in the shared month document.
                     const sharedSnap = await getMonthDocRef(key).get();
@@ -668,6 +679,7 @@
                         const legacySalary = Number(sharedData.salary) || 0;
                         await privateRef.set({
                             salary: legacySalary,
+                            previousBalance: 0,
                             updatedAt: Date.now(),
                             ownerUid: currentUser.uid
                         }, { merge: true });
@@ -675,6 +687,7 @@
                             salary: firebase.firestore.FieldValue.delete()
                         }, { merge: true });
                         monthData.salary = legacySalary;
+                        monthData.previousBalance = 0;
                         showToast('تم استرجاع المرتب ونقله للبيانات الخاصة');
                     }
                 }
@@ -689,6 +702,7 @@
         function sharedMonthPayload(data) {
             const safe = { ...data };
             delete safe.salary;
+            delete safe.previousBalance;
             return safe;
         }
         async function saveMonth(syncRemote = true) {
@@ -708,6 +722,7 @@
                 if (isAdmin()) {
                     await getPrivateSalaryRef(activeMonthKey).set({
                         salary: Number(monthData.salary) || 0,
+                        previousBalance: Number(monthData.previousBalance) || 0,
                         updatedAt: Date.now(),
                         ownerUid: currentUser.uid
                     }, { merge: true });
@@ -971,6 +986,7 @@
         function computeTotals() {
             const cur = monthData.currency || 'ج.م';
             const salary = Number(monthData.salary) || 0;
+            const previousBalance = Number(monthData.previousBalance) || 0;
             const dueInstallments = getDueInstallments();
             const installmentPaid = dueInstallments.filter(i => i.payments && i.payments[activeMonthKey] === true).reduce((s, i) => s + getInstallmentAmount(i, activeMonthKey), 0);
             const installmentUnpaid = dueInstallments.filter(i => !(i.payments && i.payments[activeMonthKey] === true)).reduce((s, i) => s + getInstallmentAmount(i, activeMonthKey), 0);
@@ -980,7 +996,8 @@
             const extraTotal = (monthData.extraExpenses || []).reduce((s, i) => s + (Number(i.amount) || 0), 0);
             const varTotal = cartTotal + extraTotal;
             const totalSpent = fixedPaid + varTotal;
-            const remaining = salary - totalSpent;
+            const available = salary + previousBalance;
+            const remaining = available - totalSpent;
 
             const daySet = new Set();
             (monthData.extraExpenses || []).forEach(e => { if (e.date) daySet.add(e.date); });
@@ -995,7 +1012,7 @@
                 catTotals[e.category] = (catTotals[e.category] || 0) + (Number(e.amount) || 0);
             });
 
-            return { cur, salary, fixedPaid, fixedUnpaid, installmentPaid, installmentUnpaid, cartTotal, extraTotal, varTotal, totalSpent, remaining, dailyAvg, catTotals };
+            return { cur, salary, previousBalance, available, fixedPaid, fixedUnpaid, installmentPaid, installmentUnpaid, cartTotal, extraTotal, varTotal, totalSpent, remaining, dailyAvg, catTotals };
         }
 
         function switchTab(tab) {
@@ -1080,6 +1097,7 @@
             const nd = new Date(y, m, 1);
             document.getElementById('new-month-input').value = `${nd.getFullYear()}-${String(nd.getMonth()+1).padStart(2,'0')}`;
             document.getElementById('new-month-salary').value = '';
+            document.getElementById('new-month-previous-balance').value = computeTotals().remaining.toFixed(2);
             openModal('new-month-modal');
         }
         async function confirmNewMonth() {
@@ -1087,6 +1105,8 @@
             const k = document.getElementById('new-month-input').value;
             const salaryInput = document.getElementById('new-month-salary');
             const salaryValue = Number(salaryInput.value);
+            const previousBalanceInput = document.getElementById('new-month-previous-balance');
+            const previousBalanceValue = Number(previousBalanceInput.value);
             if (!k) {
                 showToast('اختار الشهر أولاً', true);
                 return;
@@ -1096,6 +1116,11 @@
                 salaryInput.focus();
                 return;
             }
+            if (previousBalanceInput.value.trim() === '' || !Number.isFinite(previousBalanceValue)) {
+                showToast('راجع قيمة الرصيد السابق', true);
+                previousBalanceInput.focus();
+                return;
+            }
             if (k === activeMonthKey || getMonthsIndex().includes(k)) {
                 showToast('الشهر ده موجود بالفعل في الأرشيف؛ اختاره من قائمة الشهور بدلاً من إنشائه مرة أخرى', true);
                 return;
@@ -1103,6 +1128,7 @@
 
             const previousFixed = Array.isArray(monthData.fixedExpenses) ? monthData.fixedExpenses : [];
             const newMonth = createEmptyMonth(k, previousFixed, salaryValue);
+            newMonth.previousBalance = previousBalanceValue;
             // Persist the current month before switching the active month.
             await saveMonth(true);
             activeMonthKey = k;
