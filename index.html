@@ -576,6 +576,7 @@
 
         const isAdmin = () => currentUser && currentUser.role === 'admin';
         const formatNum = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
+        const escapeHtml = (value) => String(value ?? '').replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
         const formatMonthLabel = (k) => {
             if (!k || !k.includes('-')) return k || '';
             const [y, m] = k.split('-');
@@ -745,6 +746,7 @@
             monthData.updatedAt = Date.now();
             const shared = sharedMonthPayload(monthData);
             localStorage.setItem(MONTH_PREFIX + activeMonthKey, JSON.stringify(shared));
+            if (isAdmin()) localStorage.setItem(PRIVATE_INCOME_LOCAL_PREFIX + activeMonthKey, JSON.stringify(additionalIncomeTransactions));
             localStorage.setItem(ACTIVE_MONTH_KEY, activeMonthKey);
             const idx = getMonthsIndex();
             if (!idx.includes(activeMonthKey)) { idx.push(activeMonthKey); saveMonthsIndex(idx); }
@@ -1078,7 +1080,7 @@
             const amountInput = document.getElementById('additional-income-amount');
             const dateInput = document.getElementById('additional-income-date');
             const name = nameInput.value.trim(), amount = Number(amountInput.value), date = dateInput.value;
-            if (!name || !Number.isFinite(amount) || amount <= 0 || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+            if (!name || !Number.isFinite(amount) || amount <= 0 || !/^\d{4}-\d{2}-\d{2}$/.test(date)) {
                 showToast('اكتب البيان والمبلغ والتاريخ بشكل صحيح', true); return;
             }
             if (date.slice(0, 7) !== activeMonthKey) { showToast('تاريخ الدخل لازم يكون داخل الشهر المختار', true); return; }
@@ -1118,6 +1120,13 @@
             localStorage.setItem(ACTIVE_MONTH_KEY, k);
             const localMonth = loadLocalMonth(k);
             monthData = localMonth || createEmptyMonth(k);
+            if (isAdmin()) {
+                try {
+                    const cachedIncome = JSON.parse(localStorage.getItem(PRIVATE_INCOME_LOCAL_PREFIX + k) || '[]');
+                    additionalIncomeTransactions = Array.isArray(cachedIncome) ? cachedIncome : [];
+                } catch { additionalIncomeTransactions = []; }
+            } else additionalIncomeTransactions = [];
+            document.getElementById('additional-income-date').value = k + '-01';
 
             if (firestoreDb) {
                 try {
@@ -1213,6 +1222,8 @@
             await saveMonth(true);
             activeMonthKey = k;
             monthData = newMonth;
+            additionalIncomeTransactions = [];
+            localStorage.setItem(PRIVATE_INCOME_LOCAL_PREFIX + k, '[]');
             await saveMonth(true);
             subscribeMonthRemote();
             closeModal('new-month-modal');
@@ -1553,7 +1564,7 @@
                 document.getElementById('additional-income-count').textContent = monthlyIncomeRows.length + ' حركة';
                 document.getElementById('additional-income-list').innerHTML = monthlyIncomeRows.map(item =>
                     '<div class="flex items-center justify-between gap-2 rounded-xl bg-emerald-50/60 border border-emerald-100 p-2.5">' +
-                    '<div class="min-w-0"><div class="text-xs font-bold text-slate-800">' + item.name + '</div><div class="text-[10px] text-slate-500">' + item.date + '</div></div>' +
+                    '<div class="min-w-0"><div class="text-xs font-bold text-slate-800">' + escapeHtml(item.name) + '</div><div class="text-[10px] text-slate-500">' + escapeHtml(item.date) + '</div></div>' +
                     '<div class="flex items-center gap-2 shrink-0"><span class="text-xs font-extrabold text-emerald-700">+' + formatNum(item.amount) + ' ' + t.cur + '</span><button onclick="deleteAdditionalIncome(\'' + item.id + '\')" class="text-slate-400 hover:text-rose-600 p-1" title="حذف"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div>'
                 ).join('') || '<p class="text-[11px] text-slate-400 text-center py-2">لا توجد حركات دخل إضافي في الشهر ده</p>';
             } else {
