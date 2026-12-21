@@ -13,6 +13,7 @@
     <!-- Firebase Compat SDK for seamless offline/online fallback inside single-file HTML -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore-compat.js"></script>
+    <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 
     <script>
         tailwind.config = {
@@ -56,34 +57,13 @@
                 <p class="text-xs text-slate-500">إدارة المرتب ومصاريف البيت • مزامنة فورية وأوف لاين</p>
             </div>
 
-            <form id="login-form" class="space-y-3.5">
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">اسم المستخدم</label>
-                    <input type="text" id="login-username" dir="ltr" required placeholder="mahmoud أو nohaa"
-                        class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-left focus:outline-none focus:ring-2 focus:ring-brand-500">
-                </div>
-                <div>
-                    <label class="block text-xs font-bold text-slate-700 mb-1">الرقم السري</label>
-                    <div class="relative">
-                        <input type="password" id="login-password" dir="ltr" required placeholder="••••••••"
-                            class="w-full bg-slate-50 border border-slate-200 rounded-xl px-4 py-3 text-sm font-semibold text-left pl-11 focus:outline-none focus:ring-2 focus:ring-brand-500">
-                        <button type="button" onclick="togglePasswordVisibility()" class="absolute left-3 top-1/2 -translate-y-1/2 text-slate-400">
-                            <i id="eye-icon" data-lucide="eye" class="w-5 h-5"></i>
-                        </button>
-                    </div>
-                </div>
-                <label class="flex items-center gap-2 bg-slate-50 p-2.5 rounded-xl border border-slate-100 cursor-pointer">
-                    <input type="checkbox" id="login-remember" checked class="w-4 h-4 accent-brand-600">
-                    <span class="text-xs font-bold text-slate-700">تذكرني على هذا الجهاز</span>
-                </label>
-                <div id="login-error" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl p-2.5 text-center">
-                    اسم المستخدم أو الرقم السري غير صحيح
-                </div>
-                <button type="submit" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl text-sm flex items-center justify-center gap-2">
-                    <i data-lucide="log-in" class="w-4 h-4 text-brand-400"></i>
-                    <span>دخول</span>
+            <div class="space-y-3.5">
+                <p class="text-xs text-slate-600 text-center">سجّل الدخول بحساب Google المصرّح له.</p>
+                <div id="login-error" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl p-2.5 text-center"></div>
+                <button type="button" id="google-login-btn" onclick="signInWithGoogle()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl text-sm flex items-center justify-center gap-2">
+                    <i data-lucide="log-in" class="w-4 h-4 text-brand-400"></i><span>الدخول باستخدام Google</span>
                 </button>
-            </form>
+            </div>
         </div>
     </div>
 
@@ -501,12 +481,12 @@
     </div>
 
     <script>
-        // Role-based users
-        const USERS = {
-            mahmoud: { pass: '44682068', role: 'admin', label: 'mahmoud • مدير الحساب (صلاحيات كاملة)' },
-            nohaa:   { pass: '190190',   role: 'member', label: 'nohaa • عضو البيت (صافي المصروفات فقط)' }
+        // Access is granted only to these verified Google accounts.
+        const ALLOWED_USERS = {
+            'mhmoudmhmad0@gmail.com': { username: 'mahmoud', role: 'admin', label: 'mahmoud • مدير الحساب (صلاحيات كاملة)' },
+            'salahbadawynoha@gmail.com': { username: 'nohaa', role: 'member', label: 'nohaa • عضو البيت (صافي المصروفات فقط)' }
         };
-        const SESSION_KEY = 'masareefy_session_v3';
+        const SALARY_PREFIX = 'masareefy_private_salary_v1_';
         const EXPORT_PREFS_KEY = 'masareefy_export_prefs_v3';
         const INDEX_KEY = 'masareefy_months_index_v3';
         const MONTH_PREFIX = 'masareefy_month_v3_';
@@ -538,6 +518,7 @@
         let activeMonthKey = '';
         let monthData = null;
         let firestoreDb = null;
+        let firebaseAuth = null;
         let firestoreUnsub = null;
         let isRemoteApplying = false;
 
@@ -563,42 +544,38 @@
             window._t = setTimeout(() => el.classList.add('hidden'), 2500);
         }
 
-        function getSession() {
+        function showLoginError(message) {
+            const el = document.getElementById('login-error');
+            el.textContent = message;
+            el.classList.remove('hidden');
+        }
+
+        async function signInWithGoogle() {
             try {
-                const raw = localStorage.getItem(SESSION_KEY) || sessionStorage.getItem(SESSION_KEY);
-                const u = raw ? JSON.parse(raw) : null;
-                return (u && USERS[u.username]) ? { username: u.username, ...USERS[u.username] } : null;
-            } catch { return null; }
-        }
-
-        function togglePasswordVisibility() {
-            const inp = document.getElementById('login-password');
-            inp.type = inp.type === 'password' ? 'text' : 'password';
-        }
-
-        document.getElementById('login-form').addEventListener('submit', (e) => {
-            e.preventDefault();
-            const u = document.getElementById('login-username').value.trim();
-            const p = document.getElementById('login-password').value.trim();
-            const rem = document.getElementById('login-remember').checked;
-            if (USERS[u] && USERS[u].pass === p) {
-                const payload = JSON.stringify({ username: u });
-                if (rem) localStorage.setItem(SESSION_KEY, payload);
-                else sessionStorage.setItem(SESSION_KEY, payload);
-                document.getElementById('login-error').classList.add('hidden');
-                bootApp();
-            } else {
-                document.getElementById('login-error').classList.remove('hidden');
+                if (!firebaseAuth) throw new Error('خدمة تسجيل الدخول لم تجهز بعد. حدّث الصفحة وحاول مرة أخرى.');
+                const provider = new firebase.auth.GoogleAuthProvider();
+                provider.setCustomParameters({ prompt: 'select_account' });
+                await firebaseAuth.signInWithPopup(provider);
+            } catch (err) {
+                showLoginError(err.code === 'auth/unauthorized-domain'
+                    ? 'الدومين غير مضاف في Firebase Authentication → Authorized domains.'
+                    : (err.code === 'auth/popup-closed-by-user' ? 'تم إغلاق نافذة Google قبل إتمام الدخول.' : 'تعذر تسجيل الدخول. تأكد من إعداد Google في Firebase وحاول مرة أخرى.'));
             }
-        });
+        }
 
-        function logout() {
-            localStorage.removeItem(SESSION_KEY);
-            sessionStorage.removeItem(SESSION_KEY);
+        async function logout() {
             if (firestoreUnsub) { firestoreUnsub(); firestoreUnsub = null; }
+            if (firebaseAuth) await firebaseAuth.signOut();
+            currentUser = null;
+            monthData = null;
             document.getElementById('app-shell').classList.add('hidden');
             document.getElementById('login-screen').classList.remove('hidden');
-            document.getElementById('login-password').value = '';
+        }
+
+        function userFromFirebase(user) {
+            if (!user || !user.email || !user.emailVerified) return null;
+            const entry = ALLOWED_USERS[user.email.toLowerCase()];
+            return entry ? { ...entry, email: user.email.toLowerCase(), uid: user.uid } : null;
         }
 
         function getMonthsIndex() {
@@ -613,7 +590,7 @@
             return {
                 monthKey: key,
                 monthLabel: formatMonthLabel(key),
-                salary: Number(salary) || 0,
+                salary: isAdmin() ? (Number(salary) || 0) : 0,
                 currency: localStorage.getItem(CURRENCY_KEY) || 'ج.م',
                 fixedExpenses: templateFixed
                     ? templateFixed.map((x, i) => ({ id: 'f_'+Date.now()+'_'+i, name: x.name, amount: Number(x.amount)||0, paid: false }))
@@ -630,39 +607,76 @@
                 updatedAt: Date.now()
             };
         }
+        function salaryCacheKey(key) { return SALARY_PREFIX + key; }
         function loadLocalMonth(key) {
             try {
                 const raw = localStorage.getItem(MONTH_PREFIX + key);
                 if (!raw) return null;
-                return { ...createEmptyMonth(key), ...JSON.parse(raw) };
+                const parsed = JSON.parse(raw);
+                const safe = { ...createEmptyMonth(key), ...parsed };
+                delete safe.salary;
+                safe.salary = isAdmin() ? (Number(localStorage.getItem(salaryCacheKey(key))) || 0) : 0;
+                return safe;
             } catch { return null; }
         }
 
         function getMonthDocRef(key) {
             return firestoreDb.collection('masarefi').doc(key);
         }
-
+        function getPrivateSalaryRef(key) {
+            return firestoreDb.collection('masarefi_private').doc(key);
+        }
+        async function loadPrivateSalary(key) {
+            if (!isAdmin()) return 0;
+            const cached = Number(localStorage.getItem(salaryCacheKey(key))) || 0;
+            monthData.salary = cached;
+            if (!firestoreDb) return cached;
+            try {
+                const snap = await getPrivateSalaryRef(key).get();
+                if (snap.exists) {
+                    const value = Number((snap.data() || {}).salary) || 0;
+                    monthData.salary = value;
+                    localStorage.setItem(salaryCacheKey(key), String(value));
+                }
+            } catch (err) {
+                console.warn('Private salary unavailable; using this device cache.', err);
+            }
+            renderAll();
+            return monthData.salary;
+        }
+        function sharedMonthPayload(data) {
+            const safe = { ...data };
+            delete safe.salary;
+            return safe;
+        }
         function saveMonth(syncRemote = true) {
             if (!monthData || !activeMonthKey) return;
             monthData.monthKey = activeMonthKey;
             monthData.monthLabel = formatMonthLabel(activeMonthKey);
             monthData.updatedAt = Date.now();
-            localStorage.setItem(MONTH_PREFIX + activeMonthKey, JSON.stringify(monthData));
+            if (isAdmin()) localStorage.setItem(salaryCacheKey(activeMonthKey), String(Number(monthData.salary) || 0));
+            const shared = sharedMonthPayload(monthData);
+            localStorage.setItem(MONTH_PREFIX + activeMonthKey, JSON.stringify(shared));
             localStorage.setItem(ACTIVE_MONTH_KEY, activeMonthKey);
             const idx = getMonthsIndex();
             if (!idx.includes(activeMonthKey)) { idx.push(activeMonthKey); saveMonthsIndex(idx); }
 
             if (syncRemote && firestoreDb && !isRemoteApplying) {
-                getMonthDocRef(activeMonthKey).set(monthData, { merge: true })
-                    .then(() => {
-                        setSyncBadge(true);
-                        firestoreDb.collection('masarefi').doc('_index').set({
-                            months: getMonthsIndex(),
-                            activeMonthKey,
-                            updatedAt: Date.now()
-                        }, { merge: true }).catch(() => {});
-                    })
-                    .catch(() => setSyncBadge(false));
+                const writes = [getMonthDocRef(activeMonthKey).set({
+                    ...shared,
+                    salary: firebase.firestore.FieldValue.delete()
+                }, { merge: true })];
+                if (isAdmin()) writes.push(getPrivateSalaryRef(activeMonthKey).set({
+                    salary: Number(monthData.salary) || 0,
+                    updatedAt: Date.now(),
+                    ownerUid: currentUser.uid
+                }, { merge: true }));
+                Promise.all(writes).then(() => {
+                    setSyncBadge(true);
+                    firestoreDb.collection('masarefi').doc('_index').set({
+                        months: getMonthsIndex(), activeMonthKey, updatedAt: Date.now()
+                    }, { merge: true }).catch(() => {});
+                }).catch(() => setSyncBadge(false));
             }
         }
 
@@ -680,30 +694,16 @@
         function initFirebaseAuto() {
             try {
                 const app = firebase.apps.length ? firebase.apps[0] : firebase.initializeApp(DEFAULT_FIREBASE_CONFIG);
+                firebaseAuth = app.auth();
                 firestoreDb = app.firestore();
                 firestoreDb.enablePersistence({ synchronizeTabs: true }).catch(() => {});
                 setSyncBadge(navigator.onLine);
                 window.addEventListener('online', () => { setSyncBadge(true); saveMonth(true); });
                 window.addEventListener('offline', () => setSyncBadge(false));
-
-                // Sync months index across devices
-                firestoreDb.collection('masarefi').doc('_index').get().then((doc) => {
-                    if (!doc.exists) return;
-                    const data = doc.data() || {};
-                    if (Array.isArray(data.months) && data.months.length) {
-                        const merged = saveMonthsIndex([...getMonthsIndex(), ...data.months]);
-                        if (!localStorage.getItem(ACTIVE_MONTH_KEY) && data.activeMonthKey && merged.includes(data.activeMonthKey)) {
-                            activeMonthKey = data.activeMonthKey;
-                            localStorage.setItem(ACTIVE_MONTH_KEY, activeMonthKey);
-                            monthData = loadLocalMonth(activeMonthKey) || createEmptyMonth(activeMonthKey);
-                            subscribeMonthRemote();
-                            renderAll();
-                        }
-                    }
-                }).catch(() => {});
-            } catch {
+            } catch (err) {
                 firestoreDb = null;
                 setSyncBadge(false);
+                showLoginError('تعذر الاتصال بخدمات Firebase. راجع إعدادات المشروع.');
             }
         }
 
@@ -721,16 +721,18 @@
                     setSyncBadge(true);
                     if (monthData && Number(remote.updatedAt || 0) <= Number(monthData.updatedAt || 0)) return;
                     isRemoteApplying = true;
-                    monthData = { ...createEmptyMonth(activeMonthKey), ...remote };
+                    const salary = isAdmin() ? monthData.salary : 0;
+                    monthData = { ...createEmptyMonth(activeMonthKey), ...remote, salary };
+                    delete monthData.salary;
+                    monthData.salary = isAdmin() ? salary : 0;
                     if (monthData.currency) localStorage.setItem(CURRENCY_KEY, monthData.currency);
-                    localStorage.setItem(MONTH_PREFIX + activeMonthKey, JSON.stringify(monthData));
+                    localStorage.setItem(MONTH_PREFIX + activeMonthKey, JSON.stringify(sharedMonthPayload(monthData)));
                     renderAll();
                     isRemoteApplying = false;
                 }, () => setSyncBadge(false));
         }
 
         function bootApp() {
-            currentUser = getSession();
             if (!currentUser) return;
             document.getElementById('login-screen').classList.add('hidden');
             document.getElementById('app-shell').classList.remove('hidden');
@@ -758,8 +760,15 @@
 
             document.getElementById('extra-date').value = new Date().toISOString().split('T')[0];
             initFirebaseAuto();
+            if (!isAdmin()) {
+                monthData.salary = 0;
+                localStorage.removeItem(salaryCacheKey(activeMonthKey));
+            } else {
+                monthData.salary = Number(localStorage.getItem(salaryCacheKey(activeMonthKey))) || 0;
+            }
             subscribeMonthRemote();
             renderAll();
+            if (isAdmin()) loadPrivateSalary(activeMonthKey);
         }
 
         function saveExportPrefs() {
@@ -844,6 +853,7 @@
         function saveSalary() {
             if (!isAdmin()) return;
             monthData.salary = parseFloat(document.getElementById('modal-salary-input').value) || 0;
+            localStorage.setItem(salaryCacheKey(activeMonthKey), String(monthData.salary));
             monthData.currency = document.getElementById('modal-currency-input').value.trim() || 'ج.م';
             localStorage.setItem(CURRENCY_KEY, monthData.currency);
             saveMonth(true);
@@ -1263,8 +1273,26 @@
         }
 
         window.onload = function() {
-            if (getSession()) bootApp();
-            else lucide.createIcons();
+            initFirebaseAuto();
+            lucide.createIcons();
+            if (!firebaseAuth) return;
+            firebaseAuth.onAuthStateChanged(async (user) => {
+                const allowed = userFromFirebase(user);
+                if (!allowed) {
+                    currentUser = null;
+                    if (user) {
+                        await firebaseAuth.signOut();
+                        showLoginError(user.email && !user.emailVerified
+                            ? 'لازم تفعّل البريد الإلكتروني في Google قبل الدخول.'
+                            : 'الحساب ده غير مصرح له باستخدام التطبيق.');
+                    }
+                    document.getElementById('app-shell').classList.add('hidden');
+                    document.getElementById('login-screen').classList.remove('hidden');
+                    return;
+                }
+                currentUser = allowed;
+                bootApp();
+            });
         };
     </script>
 </body>
