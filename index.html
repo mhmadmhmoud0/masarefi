@@ -557,9 +557,10 @@
                 provider.setCustomParameters({ prompt: 'select_account' });
                 await firebaseAuth.signInWithPopup(provider);
             } catch (err) {
-                showLoginError(err.code === 'auth/unauthorized-domain'
-                    ? 'الدومين غير مضاف في Firebase Authentication → Authorized domains.'
-                    : (err.code === 'auth/popup-closed-by-user' ? 'تم إغلاق نافذة Google قبل إتمام الدخول.' : 'تعذر تسجيل الدخول. تأكد من إعداد Google في Firebase وحاول مرة أخرى.'));
+                console.error('Google sign-in failed:', err);
+                const code = err && err.code ? err.code : 'unknown-error';
+                const detail = err && err.message ? err.message : 'No additional details';
+                showLoginError('فشل تسجيل الدخول (' + code + '): ' + detail);
             }
         }
 
