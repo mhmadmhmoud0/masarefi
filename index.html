@@ -112,6 +112,19 @@
             <!-- TAB 1: HOME -->
             <section id="tab-home" class="tab-content active space-y-3.5">
                 <div id="home-summary-grid" class="grid grid-cols-2 gap-2.5"></div>
+                <section id="private-income-panel" class="hidden bg-white rounded-2xl p-4 shadow-sm border border-emerald-100 space-y-3">
+                    <div class="flex items-center justify-between gap-2"><div><h2 class="text-sm font-extrabold text-slate-900">الدخل الإضافي</h2><p class="text-[10px] text-slate-500">سجل مكافآتك وحوافزك وحركات الدخل الخاصة بك</p></div><span class="text-[10px] font-bold text-emerald-700 bg-emerald-50 px-2 py-1 rounded-lg">خاص بحسابك</span></div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div class="bg-emerald-50 rounded-xl p-2.5"><span class="block text-[10px] text-emerald-700 font-bold">إجمالي الدخل الإضافي</span><strong id="additional-income-total" class="text-base text-emerald-800">0</strong> <span class="currency-label text-[10px]"></span></div>
+                        <div class="bg-slate-50 rounded-xl p-2.5"><span class="block text-[10px] text-slate-500 font-bold">إجمالي الدخل هذا الشهر</span><strong id="monthly-income-total" class="text-base text-slate-900">0</strong> <span class="currency-label text-[10px]"></span></div>
+                    </div>
+                    <div class="grid grid-cols-2 gap-2">
+                        <div><label class="block text-[11px] font-bold text-slate-600 mb-1">بيان الدخل</label><input id="additional-income-name" type="text" maxlength="80" placeholder="مثال: مكافأة السهر" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"></div>
+                        <div><label class="block text-[11px] font-bold text-slate-600 mb-1">المبلغ</label><input id="additional-income-amount" type="number" min="0.01" step="0.01" placeholder="2000" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"></div>
+                    </div>
+                    <div class="grid grid-cols-[1fr_auto] gap-2 items-end"><div><label class="block text-[11px] font-bold text-slate-600 mb-1">تاريخ الدخول</label><input id="additional-income-date" type="date" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2 text-xs"></div><button type="button" onclick="addAdditionalIncome()" class="bg-emerald-700 hover:bg-emerald-800 text-white rounded-xl px-4 py-2.5 text-xs font-bold">إضافة دخل</button></div>
+                    <div class="border-t border-slate-100 pt-2"><div class="flex justify-between items-center mb-2"><h3 class="text-xs font-extrabold text-slate-800">سجل حركات الدخل</h3><span id="additional-income-count" class="text-[10px] text-slate-400">0 حركة</span></div><div id="additional-income-list" class="space-y-2"></div></div>
+                </section>
                 <div class="grid grid-cols-3 gap-2">
                     <div class="bg-rose-50/80 rounded-2xl p-2.5 border border-rose-100 text-center">
                         <span class="text-[10px] font-bold text-rose-600 block">إجمالي الصرف</span>
@@ -527,6 +540,7 @@
         const CURRENCY_KEY = 'masareefy_currency_v3';
         const LAST_IMPORT_KEY = 'masareefy_last_import_v3';
         const INSTALLMENTS_LOCAL_KEY = 'masareefy_installments_v1';
+        const PRIVATE_INCOME_LOCAL_PREFIX = 'masareefy_private_income_v1_';
 
         const DEFAULT_FIREBASE_CONFIG = {
             apiKey: "AIzaSyD4Ry6P23azN6rJQ4BrqakOkTrEOavt1Ik",
@@ -557,6 +571,7 @@
         let installmentsUnsub = null;
         let installmentsData = [];
         let installmentsUpdatedAt = 0;
+        let additionalIncomeTransactions = [];
         let isRemoteApplying = false;
 
         const isAdmin = () => currentUser && currentUser.role === 'admin';
@@ -671,7 +686,12 @@
             if (!isAdmin()) return 0;
             monthData.salary = 0;
             monthData.previousBalance = 0;
-            if (!firestoreDb) return 0;
+            additionalIncomeTransactions = [];
+            try {
+                const cachedIncome = JSON.parse(localStorage.getItem(PRIVATE_INCOME_LOCAL_PREFIX + key) || '[]');
+                if (Array.isArray(cachedIncome)) additionalIncomeTransactions = cachedIncome;
+            } catch {}
+            if (!firestoreDb) { renderAll(); return 0; }
             try {
                 const privateRef = getPrivateSalaryRef(key);
                 const privateSnap = await privateRef.get();
@@ -679,6 +699,10 @@
                     const privateData = privateSnap.data() || {};
                     monthData.salary = Number(privateData.salary) || 0;
                     monthData.previousBalance = Number(privateData.previousBalance) || 0;
+                    if (Array.isArray(privateData.additionalIncomeTransactions)) {
+                        additionalIncomeTransactions = privateData.additionalIncomeTransactions;
+                        localStorage.setItem(PRIVATE_INCOME_LOCAL_PREFIX + key, JSON.stringify(additionalIncomeTransactions));
+                    }
                 } else {
                     // One-time migration: recover an older salary stored in the shared month document.
                     const sharedSnap = await getMonthDocRef(key).get();
@@ -688,6 +712,7 @@
                         await privateRef.set({
                             salary: legacySalary,
                             previousBalance: 0,
+                            additionalIncomeTransactions,
                             updatedAt: Date.now(),
                             ownerUid: currentUser.uid
                         }, { merge: true });
@@ -728,9 +753,11 @@
             try {
                 // Save private salary first, then remove any legacy salary from shared data.
                 if (isAdmin()) {
+                    localStorage.setItem(PRIVATE_INCOME_LOCAL_PREFIX + activeMonthKey, JSON.stringify(additionalIncomeTransactions));
                     await getPrivateSalaryRef(activeMonthKey).set({
                         salary: Number(monthData.salary) || 0,
                         previousBalance: Number(monthData.previousBalance) || 0,
+                        additionalIncomeTransactions,
                         updatedAt: Date.now(),
                         ownerUid: currentUser.uid
                     }, { merge: true });
@@ -965,6 +992,7 @@
             document.getElementById('header-salary-btn').classList.toggle('hidden', !isAdmin());
             document.getElementById('new-month-btn').classList.toggle('hidden', !isAdmin());
             document.getElementById('new-month-salary-wrap').classList.toggle('hidden', !isAdmin());
+            document.getElementById('private-income-panel').classList.toggle('hidden', !isAdmin());
             document.getElementById('admin-backup-panel').classList.toggle('hidden', !isAdmin());
 
             try {
@@ -985,6 +1013,7 @@
             }
 
             document.getElementById('extra-date').value = new Date().toISOString().split('T')[0];
+            document.getElementById('additional-income-date').value = new Date().toISOString().split('T')[0];
             if (!isAdmin()) monthData.salary = 0;
             renderAll();
 
@@ -1012,7 +1041,9 @@
             const cur = monthData.currency || 'ج.م';
             const salary = Number(monthData.salary) || 0;
             const previousBalance = Number(monthData.previousBalance) || 0;
+            const additionalIncome = isAdmin() ? additionalIncomeTransactions.reduce((sum, item) => sum + (Number(item.amount) || 0), 0) : 0;
             const associationIncome = installmentsData.filter(i => i.type === 'association' && i.payoutMonth === activeMonthKey).reduce((sum, i) => sum + (Number(i.payoutAmount) || 0), 0);
+            const totalIncome = salary + additionalIncome + associationIncome;
             const dueInstallments = getDueInstallments();
             const installmentPaid = dueInstallments.filter(i => i.payments && i.payments[activeMonthKey] === true).reduce((s, i) => s + getInstallmentAmount(i, activeMonthKey), 0);
             const installmentUnpaid = dueInstallments.filter(i => !(i.payments && i.payments[activeMonthKey] === true)).reduce((s, i) => s + getInstallmentAmount(i, activeMonthKey), 0);
@@ -1022,7 +1053,7 @@
             const extraTotal = (monthData.extraExpenses || []).reduce((s, i) => s + (Number(i.amount) || 0), 0);
             const varTotal = cartTotal + extraTotal;
             const totalSpent = fixedPaid + varTotal;
-            const available = salary + previousBalance + associationIncome;
+            const available = totalIncome + previousBalance;
             const remaining = available - totalSpent;
 
             const daySet = new Set();
@@ -1038,7 +1069,30 @@
                 catTotals[e.category] = (catTotals[e.category] || 0) + (Number(e.amount) || 0);
             });
 
-            return { cur, salary, previousBalance, associationIncome, available, fixedPaid, fixedUnpaid, installmentPaid, installmentUnpaid, cartTotal, extraTotal, varTotal, totalSpent, remaining, dailyAvg, catTotals };
+            return { cur, salary, previousBalance, additionalIncome, associationIncome, totalIncome, available, fixedPaid, fixedUnpaid, installmentPaid, installmentUnpaid, cartTotal, extraTotal, varTotal, totalSpent, remaining, dailyAvg, catTotals };
+        }
+
+        function addAdditionalIncome() {
+            if (!isAdmin()) return;
+            const nameInput = document.getElementById('additional-income-name');
+            const amountInput = document.getElementById('additional-income-amount');
+            const dateInput = document.getElementById('additional-income-date');
+            const name = nameInput.value.trim(), amount = Number(amountInput.value), date = dateInput.value;
+            if (!name || !Number.isFinite(amount) || amount <= 0 || !/^\\d{4}-\\d{2}-\\d{2}$/.test(date)) {
+                showToast('اكتب البيان والمبلغ والتاريخ بشكل صحيح', true); return;
+            }
+            if (date.slice(0, 7) !== activeMonthKey) { showToast('تاريخ الدخل لازم يكون داخل الشهر المختار', true); return; }
+            additionalIncomeTransactions.push({ id: 'income_' + Date.now() + '_' + Math.random().toString(36).slice(2, 7), name, amount, date, createdAt: Date.now() });
+            nameInput.value = ''; amountInput.value = '';
+            saveMonth(true); renderAll(); showToast('تم تسجيل الدخل الإضافي');
+        }
+
+        function deleteAdditionalIncome(id) {
+            if (!isAdmin()) return;
+            const item = additionalIncomeTransactions.find(x => x.id === id);
+            if (!item || !confirm('هل تريد حذف حركة الدخل دي؟')) return;
+            additionalIncomeTransactions = additionalIncomeTransactions.filter(x => x.id !== id);
+            saveMonth(true); renderAll(); showToast('تم حذف حركة الدخل');
         }
 
         function switchTab(tab) {
@@ -1491,7 +1545,18 @@
             document.getElementById('month-selector').innerHTML = idx.map(k => `<option value="${k}" ${k===activeMonthKey?'selected':''}>${formatMonthLabel(k)} (${k})</option>`).join('');
 
             const homeGrid = document.getElementById('home-summary-grid');
+            document.getElementById('private-income-panel').classList.toggle('hidden', !isAdmin());
             if (isAdmin()) {
+                const monthlyIncomeRows = [...additionalIncomeTransactions].sort((a,b) => (b.date || '').localeCompare(a.date || '') || (b.createdAt || 0) - (a.createdAt || 0));
+                document.getElementById('additional-income-total').textContent = formatNum(t.additionalIncome);
+                document.getElementById('monthly-income-total').textContent = formatNum(t.totalIncome);
+                document.getElementById('additional-income-count').textContent = monthlyIncomeRows.length + ' حركة';
+                document.getElementById('additional-income-list').innerHTML = monthlyIncomeRows.map(item =>
+                    '<div class="flex items-center justify-between gap-2 rounded-xl bg-emerald-50/60 border border-emerald-100 p-2.5">' +
+                    '<div class="min-w-0"><div class="text-xs font-bold text-slate-800">' + item.name + '</div><div class="text-[10px] text-slate-500">' + item.date + '</div></div>' +
+                    '<div class="flex items-center gap-2 shrink-0"><span class="text-xs font-extrabold text-emerald-700">+' + formatNum(item.amount) + ' ' + t.cur + '</span><button onclick="deleteAdditionalIncome(\'' + item.id + '\')" class="text-slate-400 hover:text-rose-600 p-1" title="حذف"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div>'
+                ).join('') || '<p class="text-[11px] text-slate-400 text-center py-2">لا توجد حركات دخل إضافي في الشهر ده</p>';
+            } else {
                 homeGrid.innerHTML = `
                     <div class="bg-white rounded-2xl p-3.5 border border-slate-100">
                         <span class="text-[11px] text-slate-500 font-semibold block">المرتب الشهري</span>
