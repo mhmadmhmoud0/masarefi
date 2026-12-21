@@ -1565,37 +1565,16 @@
                 document.getElementById('additional-income-list').innerHTML = monthlyIncomeRows.map(item =>
                     '<div class="flex items-center justify-between gap-2 rounded-xl bg-emerald-50/60 border border-emerald-100 p-2.5">' +
                     '<div class="min-w-0"><div class="text-xs font-bold text-slate-800">' + escapeHtml(item.name) + '</div><div class="text-[10px] text-slate-500">' + escapeHtml(item.date) + '</div></div>' +
-                    '<div class="flex items-center gap-2 shrink-0"><span class="text-xs font-extrabold text-emerald-700">+' + formatNum(item.amount) + ' ' + t.cur + '</span><button onclick="deleteAdditionalIncome(\'' + item.id + '\')" class="text-slate-400 hover:text-rose-600 p-1" title="حذف"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div>'
+                    '<div class="flex items-center gap-2 shrink-0"><span class="text-xs font-extrabold text-emerald-700">+' + formatNum(item.amount) + ' ' + t.cur + '</span><button onclick="deleteAdditionalIncome(\\'' + item.id + '\\')" class="text-slate-400 hover:text-rose-600 p-1" title="حذف"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div></div>'
                 ).join('') || '<p class="text-[11px] text-slate-400 text-center py-2">لا توجد حركات دخل إضافي في الشهر ده</p>';
+                homeGrid.innerHTML =
+                    '<div class="bg-white rounded-2xl p-3.5 border border-slate-100"><span class="text-[11px] text-slate-500 font-semibold block">المرتب الشهري</span><div class="text-lg font-extrabold text-slate-900">' + formatNum(t.salary) + '</div><span class="text-[10px] text-slate-400">' + t.cur + '</span></div>' +
+                    '<div class="bg-emerald-50 rounded-2xl p-3.5 border border-emerald-100"><span class="text-[11px] text-emerald-700 font-bold block">قبض الجمعية هذا الشهر</span><div class="text-lg font-extrabold text-emerald-700">' + formatNum(t.associationIncome) + '</div><span class="text-[10px] text-emerald-600">' + t.cur + '</span></div>' +
+                    '<div class="bg-brand-50 rounded-2xl p-3.5 border border-brand-100"><span class="text-[11px] text-brand-700 font-bold block">المتبقي الفعلي</span><div class="text-lg font-extrabold text-brand-700">' + formatNum(t.remaining) + '</div><span class="text-[10px] text-brand-600">' + t.cur + '</span></div>';
             } else {
-                homeGrid.innerHTML = `
-                    <div class="bg-white rounded-2xl p-3.5 border border-slate-100">
-                        <span class="text-[11px] text-slate-500 font-semibold block">المرتب الشهري</span>
-                        <div class="text-lg font-extrabold text-slate-900">${formatNum(t.salary)}</div>
-                        <span class="text-[10px] text-slate-400">${t.cur}</span>
-                    </div>
-                    <div class="bg-emerald-50 rounded-2xl p-3.5 border border-emerald-100">
-                        <span class="text-[11px] text-emerald-700 font-bold block">قبض الجمعية هذا الشهر</span>
-                        <div class="text-lg font-extrabold text-emerald-700">${formatNum(t.associationIncome)}</div>
-                        <span class="text-[10px] text-emerald-600">${t.cur}</span>
-                    </div>
-                    <div class="bg-brand-50 rounded-2xl p-3.5 border border-brand-100">
-                        <span class="text-[11px] text-brand-700 font-bold block">المتبقي الفعلي</span>
-                        <div class="text-lg font-extrabold text-brand-700">${formatNum(t.remaining)}</div>
-                        <span class="text-[10px] text-brand-600">${t.cur}</span>
-                    </div>`;
-            } else {
-                homeGrid.innerHTML = `
-                    <div class="bg-rose-50 rounded-2xl p-3.5 border border-rose-100">
-                        <span class="text-[11px] text-rose-700 font-bold block">صافي المصروفات</span>
-                        <div class="text-lg font-extrabold text-rose-700">${formatNum(t.totalSpent)}</div>
-                        <span class="text-[10px] text-rose-500">${t.cur}</span>
-                    </div>
-                    <div class="bg-white rounded-2xl p-3.5 border border-slate-100">
-                        <span class="text-[11px] text-slate-500 font-bold block">مشتريات كارفور</span>
-                        <div class="text-lg font-extrabold text-slate-900">${formatNum(t.cartTotal)}</div>
-                        <span class="text-[10px] text-slate-400">${t.cur}</span>
-                    </div>`;
+                homeGrid.innerHTML =
+                    '<div class="bg-rose-50 rounded-2xl p-3.5 border border-rose-100"><span class="text-[11px] text-rose-700 font-bold block">صافي المصروفات</span><div class="text-lg font-extrabold text-rose-700">' + formatNum(t.totalSpent) + '</div><span class="text-[10px] text-rose-500">' + t.cur + '</span></div>' +
+                    '<div class="bg-white rounded-2xl p-3.5 border border-slate-100"><span class="text-[11px] text-slate-500 font-bold block">مشتريات كارفور</span><div class="text-lg font-extrabold text-slate-900">' + formatNum(t.cartTotal) + '</div><span class="text-[10px] text-slate-400">' + t.cur + '</span></div>';
             }
 
             document.getElementById('dash-total-spent').textContent = `${formatNum(t.totalSpent)} ${t.cur}`;
