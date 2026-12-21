@@ -1275,7 +1275,26 @@
 
             lucide.createIcons();
         }
+const DEFAULT_FIREBASE_CONFIG = {
+  apiKey: "AIzaSyD4Ry6P23azN6rJQ4Brqak0kTrEOavt1Ik",
+  authDomain: "masarefi-sync.firebaseapp.com",
+  projectId: "masarefi-sync",
+  storageBucket: "masarefi-sync.firebasestorage.app",
+  messagingSenderId: "643008407647",
+  appId: "1:643008407647:web:95b8c4664dfcff6c6213ea",
+  measurementId: "G-MMPY2TTB41"
+};
 
+function getEffectiveFirebaseConfig() {
+  try {
+    const raw = localStorage.getItem("masarefi_firebase_config");
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (parsed && parsed.projectId) return parsed;
+    }
+  } catch (_) {}
+  return DEFAULT_FIREBASE_CONFIG;
+}
         window.onload = function() {
             if (getSession()) bootApp();
             else lucide.createIcons();
