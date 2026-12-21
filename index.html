@@ -843,6 +843,15 @@
             await saveInstallments(); renderAll();
         }
 
+        async function deleteInstallment(id) {
+            const item=installmentsData.find(x=>x.id===id); if(!item) return;
+            if(!confirm('هل أنت متأكد من حذف الالتزام «'+item.name+'»؟ سيتم حذف جدول السداد وسجل الدفعات المرتبط به من الحسابين.')) return;
+            installmentsData=installmentsData.filter(x=>x.id!==id);
+            const saved=await saveInstallments();
+            renderAll();
+            if(saved) showToast('تم حذف الالتزام');
+        }
+
         function setSyncBadge(online) {
             const b = document.getElementById('sync-badge');
             if (online) {
@@ -1491,7 +1500,7 @@
                 const paidCount=Object.keys(it.payments||{}).filter(month=>it.payments[month]===true&&schedule.some(row=>row.month===month)).length;
                 const total=schedule.reduce((sum,row)=>sum+(Number(row.amount)||0),0);
                 const typeLabel=({debt:'دين',installment:'قسط',association:'جمعية',other:'التزام'})[it.type||'installment'];
-                return `<div class="flex items-center justify-between gap-2 text-[11px] border-b border-slate-100 py-1.5"><span class="min-w-0"><span class="font-semibold text-slate-700">${it.name}</span><span class="block text-slate-400">${typeLabel} • ${schedule[0].month} إلى ${schedule[schedule.length-1].month} • إجمالي الجدول ${formatNum(total)} ${t.cur}</span></span><span class="text-slate-500 whitespace-nowrap">${paidCount}/${schedule.length} مدفوع</span><button onclick="editInstallment('${it.id}')" class="text-brand-700 font-bold px-2 py-1">تعديل</button></div>`;
+                return `<div class="flex items-center justify-between gap-2 text-[11px] border-b border-slate-100 py-1.5"><span class="min-w-0"><span class="font-semibold text-slate-700">${it.name}</span><span class="block text-slate-400">${typeLabel} • ${schedule[0].month} إلى ${schedule[schedule.length-1].month} • إجمالي الجدول ${formatNum(total)} ${t.cur}</span></span><span class="text-slate-500 whitespace-nowrap">${paidCount}/${schedule.length} مدفوع</span><span class="flex items-center gap-1 shrink-0"><button onclick="editInstallment('${it.id}')" class="text-brand-700 font-bold px-2 py-1">تعديل</button><button onclick="deleteInstallment('${it.id}')" class="text-red-600 font-bold px-2 py-1">حذف</button></span></div>`;
             }).join('') || `<p class="text-[11px] text-slate-400">لا يوجد سجل التزامات حتى الآن</p>`;
 
             document.getElementById('fixed-list').innerHTML = monthData.fixedExpenses.map(it => `
