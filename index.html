@@ -28,17 +28,17 @@
         }
     </script>
     <style>
-        body { font-family: 'Cairo', system-ui, Tahoma, Arial, sans-serif; background-color: #f5f6fc; color: #172033; -webkit-tap-highlight-color: transparent; }
+        body { font-family: 'Cairo', system-ui, Tahoma, Arial, sans-serif; background-color: #f6f7fc; background-image: radial-gradient(ellipse at 8% 8%, rgba(129, 140, 248, .13) 0%, transparent 38%), radial-gradient(ellipse at 92% 28%, rgba(96, 165, 250, .11) 0%, transparent 34%), radial-gradient(ellipse at 52% 100%, rgba(196, 181, 253, .10) 0%, transparent 42%); background-attachment: fixed; color: #172033; -webkit-tap-highlight-color: transparent; }
         #app-shell { padding-bottom: 92px; }
         #app-shell > header { background: linear-gradient(115deg, #111827 0%, #1e1b4b 100%); }
         #app-shell > header .bg-slate-800\/95 { background: rgba(30, 41, 79, .94); }
         #app-shell main { max-width: 1120px; }
-        #app-shell main .bg-white.rounded-2xl { border-color: #e8eaf4; box-shadow: 0 5px 18px rgba(31, 41, 75, .045); }
+        #app-shell main .bg-white.rounded-2xl { background-color: rgba(255, 255, 255, .82); border-color: rgba(226, 230, 244, .88); box-shadow: 0 6px 22px rgba(31, 41, 75, .055); backdrop-filter: blur(12px); -webkit-backdrop-filter: blur(12px); }
         #app-shell main .tab-content > .bg-white,
         #app-shell main .tab-content > section.bg-white { transition: box-shadow .2s ease, transform .2s ease; }
         #app-shell main input:not([type="checkbox"]), #app-shell main select, #app-shell main textarea { border-color: #e2e5f0; }
         #app-shell main input:focus, #app-shell main select:focus, #app-shell main textarea:focus { outline: none; border-color: #818cf8; box-shadow: 0 0 0 3px rgba(99, 102, 241, .12); }
-        #app-shell nav { background: rgba(255,255,255,.96); border-top: 1px solid #e5e7f2; backdrop-filter: blur(14px); }
+        #app-shell nav { background: rgba(255,255,255,.82); border-top: 1px solid rgba(226,230,244,.85); backdrop-filter: blur(18px); -webkit-backdrop-filter: blur(18px); }
         #app-shell nav > div { max-width: 1120px; }
         .custom-checkbox input:checked + div { background-color: #4f46e5; border-color: #4f46e5; }
         .custom-checkbox input:checked + div svg { transform: scale(1); opacity: 1; }
