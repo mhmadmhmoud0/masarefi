@@ -745,7 +745,7 @@
             if (local && Array.isArray(local.records)) { installmentsData = local.records; installmentsUpdatedAt = Number(local.updatedAt) || 0; }
             if (!firestoreDb) { renderAll(); return; }
             installmentsUnsub = getInstallmentsDocRef().onSnapshot(doc => {
-                if (!doc.exists) { if (installmentsData.length) saveInstallments(); else renderAll(); return; }
+                if (!doc.exists) { if (isAdmin()) saveInstallments(); else renderAll(); return; }
                 const remote = doc.data() || {};
                 const remoteTime = Number(remote.updatedAt) || 0;
                 if (remoteTime < installmentsUpdatedAt) {
