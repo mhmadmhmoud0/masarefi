@@ -865,6 +865,7 @@
             if (firestoreDb) {
                 try {
                     const remoteSnap = await getMonthDocRef(k).get();
+                    let shouldPushLocal = false;
                     if (remoteSnap.exists) {
                         const remote = remoteSnap.data() || {};
                         const remoteUpdatedAt = Number(remote.updatedAt) || 0;
@@ -876,12 +877,13 @@
                             localStorage.setItem(MONTH_PREFIX + k, JSON.stringify(sharedMonthPayload(monthData)));
                         } else if (localMonth) {
                             monthData = localMonth;
+                            shouldPushLocal = localUpdatedAt > remoteUpdatedAt;
                         }
-                        if (isAdmin()) await loadPrivateSalary(k);
-                        if (localMonth && localUpdatedAt > remoteUpdatedAt) await saveMonth(true);
-                    } else if (localMonth) {
-                        await saveMonth(true);
+                    } else {
+                        shouldPushLocal = !!localMonth;
                     }
+                    if (isAdmin()) await loadPrivateSalary(k);
+                    if (shouldPushLocal) await saveMonth(true);
                 } catch (err) {
                     console.error('Cloud month load failed:', err);
                     showToast('تعذر تحميل بيانات الشهر من السحابة', true);
@@ -899,7 +901,7 @@
                 if (!snap.exists) return;
                 const data = snap.data() || {};
                 const cloudMonths = Array.isArray(data.months)
-                    ? data.months.filter(k => /^\\d{4}-\\d{2}$/.test(k))
+                    ? data.months.filter(k => /^\d{4}-\d{2}$/.test(k))
                     : [];
                 if (!cloudMonths.length) return;
                 saveMonthsIndex([...getMonthsIndex(), ...cloudMonths]);
