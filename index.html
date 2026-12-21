@@ -230,6 +230,7 @@
                         <span class="text-xs font-extrabold text-brand-700">الإجمالي: <span id="cart-total-display">0</span> <span class="currency-label"></span></span>
                     </div>
                     <div id="shopping-cart-list" class="space-y-2"></div>
+                    <div class="grid grid-cols-2 gap-2 pt-2"><button type="button" onclick="openShoppingArchiveModal()" class="bg-brand-600 text-white rounded-xl py-2.5 text-xs font-extrabold">حفظ وأرشفة المشتريات</button><button type="button" onclick="openShoppingHistory()" class="bg-slate-100 text-slate-700 rounded-xl py-2.5 text-xs font-extrabold">هيستوري المشتريات</button></div>
                 </div>
             </section>
 
@@ -416,6 +417,9 @@
             <button onclick="confirmBuyItem()" class="w-full bg-brand-600 hover:bg-brand-700 text-white font-bold py-3 rounded-xl text-sm">تأكيد الشراء وخصم المبلغ</button>
         </div>
     </div>
+
+    <div id="shopping-archive-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3"><div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3"><h3 class="font-extrabold text-base">إنهاء مشتريات الشهر</h3><p id="shopping-archive-count" class="text-xs text-slate-500"></p><label class="block text-xs font-bold text-slate-600">إجمالي قيمة الفاتورة</label><input id="shopping-archive-total" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="اكتب إجمالي الفاتورة" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-3 text-lg font-extrabold"><div class="grid grid-cols-2 gap-2"><button type="button" onclick="closeModal('shopping-archive-modal')" class="bg-slate-100 text-slate-700 rounded-xl py-2.5 text-sm font-bold">رجوع</button><button type="button" onclick="confirmShoppingArchive()" class="bg-brand-600 text-white rounded-xl py-2.5 text-sm font-bold">حفظ وأرشفة</button></div></div></div>
+    <div id="shopping-history-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3"><div class="bg-white w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-3xl p-5 shadow-2xl space-y-3"><div class="flex items-center justify-between"><h3 class="font-extrabold text-base">هيستوري مشتريات البيت</h3><button type="button" onclick="closeModal('shopping-history-modal')" class="text-slate-500 text-xl">×</button></div><div id="shopping-history-list" class="space-y-3"></div></div></div>
 
     <!-- Installment / Obligation Modal -->
     <div id="installment-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3">
@@ -651,6 +655,7 @@
                     { id: 't5', name: 'منظفات' }
                 ],
                 shoppingCart: [],
+                shoppingArchives: [],
                 extraExpenses: [],
                 updatedAt: Date.now()
             };
@@ -1030,7 +1035,9 @@
             const installmentUnpaid = dueInstallments.filter(i => !(i.payments && i.payments[activeMonthKey] === true)).reduce((s, i) => s + getInstallmentAmount(i, activeMonthKey), 0);
             const fixedPaid = monthData.fixedExpenses.filter(i => i.paid).reduce((s, i) => s + (Number(i.amount) || 0), 0) + installmentPaid;
             const fixedUnpaid = monthData.fixedExpenses.filter(i => !i.paid).reduce((s, i) => s + (Number(i.amount) || 0), 0) + installmentUnpaid;
-            const cartTotal = (monthData.shoppingCart || []).reduce((s, i) => s + (Number(i.total) || 0), 0);
+            const legacyCartTotal = (monthData.shoppingCart || []).reduce((s, i) => s + (Number(i.total) || 0), 0);
+            const archivedShoppingTotal = (monthData.shoppingArchives || []).reduce((s, a) => s + (Number(a.total) || 0), 0);
+            const cartTotal = legacyCartTotal + archivedShoppingTotal;
             const extraTotal = (monthData.extraExpenses || []).reduce((s, i) => s + (Number(i.amount) || 0), 0);
             const varTotal = cartTotal + extraTotal;
             const totalSpent = fixedPaid + varTotal;
@@ -1040,6 +1047,7 @@
             const daySet = new Set();
             (monthData.extraExpenses || []).forEach(e => { if (e.date) daySet.add(e.date); });
             (monthData.shoppingCart || []).forEach(c => { if (c.date) daySet.add(c.date); });
+            (monthData.shoppingArchives || []).forEach(a => { if (a.date) daySet.add(a.date); });
             const daysCount = Math.max(daySet.size, new Date().getDate(), 1);
             const dailyAvg = varTotal / daysCount;
 
@@ -1309,45 +1317,54 @@
             quickAddTodo(name);
             inp.value = '';
         });
-        function openBuyModal(todoId) {
-            const item = monthData.shoppingTodo.find(i => i.id === todoId);
-            if (!item) return;
-            document.getElementById('buy-todo-id').value = todoId;
-            document.getElementById('buy-name-input').value = item.name;
-            document.getElementById('buy-qty-input').value = 1;
-            document.getElementById('buy-unit-price-input').value = '';
-            document.getElementById('buy-total-input').value = '';
-            openModal('buy-modal');
+        function shoppingSafeText(value) {
+            return String(value == null ? '' : value).replace(/[&<>"']/g, ch => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[ch]));
         }
-        function syncBuyTotal() {
-            const q = parseFloat(document.getElementById('buy-qty-input').value) || 0;
-            const u = parseFloat(document.getElementById('buy-unit-price-input').value) || 0;
-            if (q > 0 && u > 0) document.getElementById('buy-total-input').value = (q * u).toFixed(2).replace(/\.00$/, '');
+        function deleteShoppingTodo(id) {
+            monthData.shoppingTodo = (monthData.shoppingTodo || []).filter(item => item.id !== id);
+            saveMonth(true); renderAll();
         }
-        function confirmBuyItem() {
-            const todoId = document.getElementById('buy-todo-id').value;
-            const name = document.getElementById('buy-name-input').value.trim();
-            const qty = parseFloat(document.getElementById('buy-qty-input').value) || 1;
-            const total = parseFloat(document.getElementById('buy-total-input').value) || 0;
-            if (!name || total <= 0) return showToast('أدخل المبلغ الإجمالي', true);
-
-            monthData.shoppingTodo = monthData.shoppingTodo.filter(i => i.id !== todoId);
-            monthData.shoppingCart.unshift({
-                id: 'c_'+Date.now(),
-                name,
-                qty,
-                total,
-                date: new Date().toISOString().split('T')[0]
-            });
+        function toggleShoppingBought(id, checked) {
+            if (!checked) return;
+            const index = (monthData.shoppingTodo || []).findIndex(item => item.id === id);
+            if (index < 0) return;
+            const item = monthData.shoppingTodo.splice(index, 1)[0];
+            monthData.shoppingCart = monthData.shoppingCart || [];
+            monthData.shoppingCart.unshift({ id: 'cart_' + Date.now(), name: item.name, category: item.category || 'أخرى', date: new Date().toISOString().split('T')[0] });
+            saveMonth(true); renderAll();
+        }
+        function openShoppingArchiveModal() {
+            const items = monthData.shoppingCart || [];
+            if (!items.length) { showToast('سلة المشتريات فارغة'); return; }
+            document.getElementById('shopping-archive-count').textContent = 'عدد الأصناف: ' + items.length + ' — أدخل إجمالي الفاتورة مرة واحدة.';
+            document.getElementById('shopping-archive-total').value = '';
+            openModal('shopping-archive-modal');
+        }
+        function confirmShoppingArchive() {
+            const total = Number(document.getElementById('shopping-archive-total').value) || 0;
+            const items = monthData.shoppingCart || [];
+            if (!items.length) { showToast('سلة المشتريات فارغة'); return; }
+            if (total <= 0) { showToast('اكتب إجمالي الفاتورة أولاً'); return; }
+            monthData.shoppingArchives = monthData.shoppingArchives || [];
+            monthData.shoppingArchives.unshift({ id: 'archive_' + Date.now(), date: new Date().toISOString().split('T')[0], total: total, items: items.map(item => ({ name: item.name, category: item.category || 'أخرى' })) });
+            monthData.shoppingCart = [];
             saveMonth(true);
-            closeModal('buy-modal');
+            closeModal('shopping-archive-modal');
             renderAll();
-            showToast('تم النقل للسلة وخصم المبلغ');
+            showToast('تم حفظ الفاتورة وأرشفة المشتريات');
+        }
+        function openShoppingHistory() {
+            const archives = monthData.shoppingArchives || [];
+            const host = document.getElementById('shopping-history-list');
+            host.innerHTML = archives.map(archive => {
+                const names = (archive.items || []).map(item => '<div class="text-xs text-slate-600 py-1">• ' + shoppingSafeText(item.name) + ' <span class="text-slate-400">(' + shoppingSafeText(item.category || 'أخرى') + ')</span></div>').join('');
+                return '<div class="rounded-xl border border-slate-200 p-3 space-y-2"><div class="flex items-center justify-between gap-2"><span class="text-xs font-bold text-slate-500">' + shoppingSafeText(archive.date || '') + '</span><strong class="text-sm text-emerald-700">' + formatNum(archive.total) + ' ' + shoppingSafeText(monthData.currency || 'ج.م') + '</strong></div><div class="border-t border-slate-100 pt-2">' + (names || '<span class="text-xs text-slate-400">لا توجد تفاصيل أصناف</span>') + '</div></div>';
+            }).join('') || '<p class="text-center text-sm text-slate-400 py-6">لا يوجد أرشيف مشتريات لهذا الشهر حتى الآن.</p>';
+            openModal('shopping-history-modal');
         }
         function deleteCartItem(id) {
-            monthData.shoppingCart = monthData.shoppingCart.filter(i => i.id !== id);
-            saveMonth(true);
-            renderAll();
+            monthData.shoppingCart = (monthData.shoppingCart || []).filter(item => item.id !== id);
+            saveMonth(true); renderAll();
         }
 
         document.getElementById('extra-form').addEventListener('submit', (e) => {
@@ -1392,10 +1409,8 @@
                 lines.push('', '✅ *البنود الثابتة المدفوعة:*');
                 paidItems.forEach(i => lines.push(`- ${i.name}: ${formatNum(i.amount)} ${t.cur}`));
             }
-            if (monthData.shoppingCart.length) {
-                lines.push('', '🛒 *سلة كارفور:*');
-                monthData.shoppingCart.forEach(i => lines.push(`- ${i.name} (${i.qty}): ${formatNum(i.total)} ${t.cur}`));
-            }
+            if ((monthData.shoppingCart || []).length) { lines.push('', '🛒 *أصناف في السلة قبل الأرشفة:*'); monthData.shoppingCart.forEach(i => lines.push(`- ${i.name}`)); }
+            (monthData.shoppingArchives || []).forEach(a => { lines.push('', `🛒 *مشتريات مؤرشفة ${a.date || ''}: ${formatNum(a.total)} ${t.cur}*`); (a.items || []).forEach(i => lines.push(`- ${i.name}`)); });
             return lines.join('\n');
         }
 
@@ -1421,7 +1436,7 @@
             const t = computeTotals();
             const includeAvg = document.getElementById('include-daily-avg-export').checked;
             const paidFixed = monthData.fixedExpenses.filter(i => i.paid);
-            const cartRows = monthData.shoppingCart.map(c => ({ title: `${c.name} (${c.qty})`, cat: 'كارفور', amt: c.total }));
+            const cartRows = [...(monthData.shoppingCart || []).map(c => ({ title: c.name, cat: 'قائمة مشتريات', amt: 0 })), ...(monthData.shoppingArchives || []).flatMap(a => (a.items || []).map(c => ({ title: c.name, cat: 'مشتريات البيت', amt: 0 })).concat([{ title: 'إجمالي فاتورة مشتريات ' + (a.date || ''), cat: 'كارفور', amt: Number(a.total) || 0 }]))];
             const extraRows = monthData.extraExpenses.map(e => ({ title: e.name, cat: e.category, amt: e.amount }));
             const fixedRows = paidFixed.map(f => ({ title: f.name, cat: 'ثابت مدفوع', amt: f.amount }));
             const allRows = [...fixedRows, ...cartRows, ...extraRows];
@@ -1645,24 +1660,24 @@
                 '<div class="space-y-1.5">' +
                     '<div class="flex items-center justify-between px-1 pt-2"><h4 class="text-xs font-extrabold text-slate-600">' + category + '</h4><span class="text-[10px] text-slate-400">' + items.length + ' أصناف</span></div>' +
                     items.map(it =>
-                        '<div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">' +
-                            '<span class="text-sm font-bold text-slate-800">' + it.name + '</span>' +
-                            '<div class="flex items-center gap-1.5">' +
-                                '<select aria-label="تصنيف ' + it.name + '" onchange="updateShoppingCategory(\'' + it.id + '\', this.value)" class="max-w-32 bg-white border border-slate-200 rounded-lg px-1.5 py-1 text-[10px] text-slate-600">' +
-                                    SHOPPING_CATEGORIES.map(c => '<option value="' + c + '" ' + (c === it.category ? 'selected' : '') + '>' + c + '</option>').join('') +
-                                '</select>' +
-                                '<button onclick="openBuyModal(\'' + it.id + '\')" class="bg-brand-600 text-white text-xs font-bold px-3 py-1.5 rounded-xl">تم شراؤه</button>' +
-                            '</div>' +
+                        '<div class="flex items-center gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">' +
+                            '<button type="button" aria-label="حذف الصنف" onclick="deleteShoppingTodo(\'' + it.id + '\')" class="text-rose-500 text-lg font-bold px-1">×</button>' +
+                            '<span class="text-sm font-bold text-slate-800 flex-1 min-w-0">' + shoppingSafeText(it.name) + '</span>' +
+                            '<select aria-label="تصنيف الصنف" onchange="updateShoppingCategory(\'' + it.id + '\', this.value)" class="max-w-28 bg-white border border-slate-200 rounded-lg px-1.5 py-1.5 text-[10px] text-slate-600">' +
+                                SHOPPING_CATEGORIES.map(c => '<option value="' + c + '" ' + (c === it.category ? 'selected' : '') + '>' + c + '</option>').join('') +
+                            '</select>' +
+                            '<input type="checkbox" aria-label="تم شراء الصنف" onchange="toggleShoppingBought(\'' + it.id + '\', this.checked)" class="w-5 h-5 shrink-0 accent-emerald-600">' +
+                        '</div>' +
                         '</div>'
                     ).join('') +
                 '</div>'
             ).join('') || '<p class="text-xs text-slate-400 text-center py-2">القائمة فارغة</p>';
 
             document.getElementById('cart-total-display').textContent = formatNum(t.cartTotal);
-            document.getElementById('shopping-cart-list').innerHTML = monthData.shoppingCart.map(it => `
-                <div class="flex items-center justify-between p-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100">
-                    <div><div class="text-sm font-bold">${it.name} <span class="text-xs text-slate-500">× ${it.qty}</span></div><div class="text-[10px] text-slate-400">${it.date}</div></div>
-                    <div class="flex items-center gap-2"><span class="text-sm font-extrabold text-brand-700">${formatNum(it.total)} ${t.cur}</span><button onclick="deleteCartItem('${it.id}')" class="text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button></div>
+            document.getElementById('shopping-cart-list').innerHTML = (monthData.shoppingCart || []).map(it => `
+                <div class="flex items-center justify-between gap-2 p-2.5 rounded-xl bg-emerald-50/50 border border-emerald-100">
+                    <div class="min-w-0"><div class="text-sm font-bold">${shoppingSafeText(it.name)}</div><div class="text-[10px] text-slate-400">${shoppingSafeText(it.category || 'أخرى')}</div></div>
+                    <button onclick="deleteCartItem('${it.id}')" class="text-rose-500 text-lg font-bold px-2" aria-label="حذف الصنف">×</button>
                 </div>`).join('') || `<p class="text-xs text-slate-400 text-center py-2">لا توجد مشتريات في السلة بعد</p>`;
 
             document.getElementById('extra-total-display').textContent = formatNum(t.extraTotal);
