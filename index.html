@@ -607,7 +607,6 @@
                 updatedAt: Date.now()
             };
         }
-        function salaryCacheKey(key) { return SALARY_PREFIX + key; }
         function loadLocalMonth(key) {
             try {
                 const raw = localStorage.getItem(MONTH_PREFIX + key);
@@ -615,7 +614,7 @@
                 const parsed = JSON.parse(raw);
                 const safe = { ...createEmptyMonth(key), ...parsed };
                 delete safe.salary;
-                safe.salary = isAdmin() ? (Number(localStorage.getItem(salaryCacheKey(key))) || 0) : 0;
+                safe.salary = 0;
                 return safe;
             } catch { return null; }
         }
@@ -628,15 +627,13 @@
         }
         async function loadPrivateSalary(key) {
             if (!isAdmin()) return 0;
-            const cached = Number(localStorage.getItem(salaryCacheKey(key))) || 0;
-            monthData.salary = cached;
-            if (!firestoreDb) return cached;
+            monthData.salary = 0;
+            if (!firestoreDb) return 0;
             try {
                 const snap = await getPrivateSalaryRef(key).get();
                 if (snap.exists) {
                     const value = Number((snap.data() || {}).salary) || 0;
                     monthData.salary = value;
-                    localStorage.setItem(salaryCacheKey(key), String(value));
                 }
             } catch (err) {
                 console.warn('Private salary unavailable; using this device cache.', err);
@@ -654,7 +651,6 @@
             monthData.monthKey = activeMonthKey;
             monthData.monthLabel = formatMonthLabel(activeMonthKey);
             monthData.updatedAt = Date.now();
-            if (isAdmin()) localStorage.setItem(salaryCacheKey(activeMonthKey), String(Number(monthData.salary) || 0));
             const shared = sharedMonthPayload(monthData);
             localStorage.setItem(MONTH_PREFIX + activeMonthKey, JSON.stringify(shared));
             localStorage.setItem(ACTIVE_MONTH_KEY, activeMonthKey);
@@ -760,15 +756,12 @@
 
             document.getElementById('extra-date').value = new Date().toISOString().split('T')[0];
             initFirebaseAuto();
-            if (!isAdmin()) {
-                monthData.salary = 0;
-                localStorage.removeItem(salaryCacheKey(activeMonthKey));
-            } else {
-                monthData.salary = Number(localStorage.getItem(salaryCacheKey(activeMonthKey))) || 0;
-            }
+            if (!isAdmin()) monthData.salary = 0;
             subscribeMonthRemote();
             renderAll();
-            if (isAdmin()) loadPrivateSalary(activeMonthKey);
+            if (isAdmin()) {
+                loadPrivateSalary(activeMonthKey).then(() => saveMonth(true));
+            }
         }
 
         function saveExportPrefs() {
@@ -853,7 +846,6 @@
         function saveSalary() {
             if (!isAdmin()) return;
             monthData.salary = parseFloat(document.getElementById('modal-salary-input').value) || 0;
-            localStorage.setItem(salaryCacheKey(activeMonthKey), String(monthData.salary));
             monthData.currency = document.getElementById('modal-currency-input').value.trim() || 'ج.م';
             localStorage.setItem(CURRENCY_KEY, monthData.currency);
             saveMonth(true);
