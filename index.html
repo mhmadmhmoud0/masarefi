@@ -100,7 +100,7 @@
                         <i data-lucide="calendar-days" class="w-4 h-4 text-brand-400"></i> الشهر:
                     </span>
                     <select id="month-selector" onchange="onMonthChange(this.value)" class="flex-1 max-w-[195px] bg-slate-900 text-white border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold"></select>
-                    <button onclick="openNewMonthModal()" class="bg-brand-600 hover:bg-brand-700 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0">
+                    <button id="new-month-btn" onclick="openNewMonthModal()" class="bg-brand-600 hover:bg-brand-700 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0">
                         <i data-lucide="plus" class="w-3.5 h-3.5"></i> شهر جديد
                     </button>
                 </div>
@@ -404,10 +404,12 @@
     <div id="new-month-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
         <div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3.5">
             <h3 class="text-base font-bold">بدء شهر جديد</h3>
+            <p class="text-xs text-slate-500">اختر الشهر واكتب قيمة المرتب الفعلية لهذه الدورة.</p>
             <input type="month" id="new-month-input" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold">
-            <label class="flex items-center gap-2 text-xs font-semibold">
-                <input type="checkbox" id="new-month-copy-salary" checked class="w-4 h-4 accent-brand-600"> نسخ المرتب الشهري
-            </label>
+            <div id="new-month-salary-wrap" class="space-y-1.5">
+                <label for="new-month-salary" class="text-xs font-bold text-slate-600">المرتب الجديد (ج.م)</label>
+                <input type="number" id="new-month-salary" min="0" step="0.01" inputmode="decimal" placeholder="اكتب قيمة المرتب" class="w-full bg-brand-50 border border-brand-200 rounded-xl px-3.5 py-2.5 text-sm font-extrabold text-brand-800">
+            </div>
             <div class="grid grid-cols-2 gap-2">
                 <button onclick="closeModal('new-month-modal')" class="bg-slate-100 py-2.5 rounded-xl text-sm font-bold">إلغاء</button>
                 <button onclick="confirmNewMonth()" class="bg-brand-600 text-white py-2.5 rounded-xl text-sm font-bold">إنشاء</button>
@@ -776,6 +778,8 @@
             document.getElementById('user-role-label').textContent = currentUser.label;
 
             document.getElementById('header-salary-btn').classList.toggle('hidden', !isAdmin());
+            document.getElementById('new-month-btn').classList.toggle('hidden', !isAdmin());
+            document.getElementById('new-month-salary-wrap').classList.toggle('hidden', !isAdmin());
             document.getElementById('admin-backup-panel').classList.toggle('hidden', !isAdmin());
 
             try {
@@ -915,22 +919,44 @@
             }
         }
         function openNewMonthModal() {
+            if (!isAdmin()) {
+                showToast('بدء شهر جديد متاح لحساب المسؤول فقط', true);
+                return;
+            }
             const [y, m] = activeMonthKey.split('-').map(Number);
             const nd = new Date(y, m, 1);
             document.getElementById('new-month-input').value = `${nd.getFullYear()}-${String(nd.getMonth()+1).padStart(2,'0')}`;
+            document.getElementById('new-month-salary').value = '';
             openModal('new-month-modal');
         }
-        function confirmNewMonth() {
+        async function confirmNewMonth() {
+            if (!isAdmin()) return;
             const k = document.getElementById('new-month-input').value;
-            if (!k) return;
-            saveMonth(true);
-            const copySal = document.getElementById('new-month-copy-salary').checked;
-            monthData = loadLocalMonth(k) || createEmptyMonth(k, monthData.fixedExpenses, copySal ? monthData.salary : 0);
+            const salaryInput = document.getElementById('new-month-salary');
+            const salaryValue = Number(salaryInput.value);
+            if (!k) {
+                showToast('اختار الشهر أولاً', true);
+                return;
+            }
+            if (salaryInput.value.trim() === '' || !Number.isFinite(salaryValue) || salaryValue < 0) {
+                showToast('اكتب قيمة المرتب بشكل صحيح', true);
+                salaryInput.focus();
+                return;
+            }
+            if (k === activeMonthKey || getMonthsIndex().includes(k)) {
+                showToast('الشهر ده موجود بالفعل في الأرشيف؛ اختاره من قائمة الشهور بدلاً من إنشائه مرة أخرى', true);
+                return;
+            }
+
+            const previousFixed = Array.isArray(monthData.fixedExpenses) ? monthData.fixedExpenses : [];
+            const newMonth = createEmptyMonth(k, previousFixed, salaryValue);
             activeMonthKey = k;
-            saveMonth(true);
+            monthData = newMonth;
+            await saveMonth(true);
             subscribeMonthRemote();
             closeModal('new-month-modal');
             renderAll();
+            showToast('تم بدء الشهر الجديد وحفظ المرتب');
         }
 
         function openSalaryModal() {
