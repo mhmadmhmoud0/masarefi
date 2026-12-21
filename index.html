@@ -1267,11 +1267,39 @@
             renderAll();
         }
 
-        function quickAddTodo(name) {
-            monthData.shoppingTodo.unshift({ id: 't_'+Date.now()+'_'+Math.random().toString(36).slice(2,6), name });
+        const SHOPPING_CATEGORIES = ['خضار وفاكهة','ألبان وأجبان','لحوم ودواجن وأسماك','بقالة وحبوب','معلبات وصلصات','مخبوزات','منظفات ومستلزمات البيت','عناية شخصية','مشروبات','أخرى'];
+        function classifyShoppingCategory(name) {
+            const n = String(name || '').trim().toLowerCase();
+            const rules = [
+                ['خضار وفاكهة', /طماطم|بطاطس|بصل|ثوم|خيار|جزر|فلفل|كوسة|باذنجان|ليمون|تفاح|موز|برتقال|عنب|فراولة|مانجو|خضار|فاكهة/],
+                ['ألبان وأجبان', /لبن|زبادي|جبنة|جبن|قشطة|زبدة|كريمة|لبنه|رايب/],
+                ['لحوم ودواجن وأسماك', /لحمة|لحم|فراخ|دجاج|كبدة|سمك|جمبري|سجق|بسطرمة|مفروم/],
+                ['بقالة وحبوب', /أرز|رز|سكر|دقيق|مكرونة|عدس|فول|فاصوليا|زيت|سمنة|ملح|شاي|قهوة|طحينة|خل|نشا/],
+                ['معلبات وصلصات', /تونة|صلصة|كاتشب|مايونيز|مربى|عسل|معلب|ذرة/],
+                ['مخبوزات', /عيش|خبز|توست|فينو|باتيه|كرواسون|كيك|بقسماط/],
+                ['منظفات ومستلزمات البيت', /مسحوق|كلور|صابون|سائل|منظف|مطهر|مناديل|ورق تواليت|أكياس|فويل|اسفنجة|اسفنجه/],
+                ['عناية شخصية', /شامبو|بلسم|معجون|فرشاة|كريم|مزيل عرق|شاور|حفاضات|مناديل مبللة/],
+                ['مشروبات', /عصير|مياه|بيبسي|كولا|مشروب/]
+            ];
+            const found = rules.find(([, pattern]) => pattern.test(n));
+            return found ? found[0] : 'أخرى';
+        }
+        function updateShoppingCategory(id, category) {
+            const item = monthData.shoppingTodo.find(i => i.id === id);
+            if (!item || !SHOPPING_CATEGORIES.includes(category)) return;
+            item.category = category;
             saveMonth(true);
             renderAll();
-            showToast(`تمت إضافة ${name}`);
+            showToast('تم تحديث قسم الصنف');
+        }
+        function quickAddTodo(name) {
+            const cleanName = String(name || '').trim();
+            if (!cleanName) return;
+            const id = 't_'+Date.now()+'_'+Math.random().toString(36).slice(2,6);
+            monthData.shoppingTodo.unshift({ id, name: cleanName, category: classifyShoppingCategory(cleanName) });
+            saveMonth(true);
+            renderAll();
+            showToast('تمت إضافة ' + cleanName);
         }
         document.getElementById('shopping-todo-form').addEventListener('submit', (e) => {
             e.preventDefault();
@@ -1608,11 +1636,27 @@
                     </div>
                 </div>`).join('');
 
-            document.getElementById('shopping-todo-list').innerHTML = monthData.shoppingTodo.map(it => `
-                <div class="flex items-center justify-between p-2.5 rounded-xl bg-slate-50 border border-slate-100">
-                    <span class="text-sm font-bold text-slate-800">${it.name}</span>
-                    <button onclick="openBuyModal('${it.id}')" class="bg-brand-600 text-white text-xs font-bold px-3 py-1.5 rounded-xl">تم شراؤه</button>
-                </div>`).join('') || `<p class="text-xs text-slate-400 text-center py-2">القائمة فارغة</p>`;
+            const shoppingGroups = {};
+            monthData.shoppingTodo.forEach(it => {
+                if (!it.category) it.category = classifyShoppingCategory(it.name);
+                (shoppingGroups[it.category] ||= []).push(it);
+            });
+            document.getElementById('shopping-todo-list').innerHTML = Object.entries(shoppingGroups).map(([category, items]) =>
+                '<div class="space-y-1.5">' +
+                    '<div class="flex items-center justify-between px-1 pt-2"><h4 class="text-xs font-extrabold text-slate-600">' + category + '</h4><span class="text-[10px] text-slate-400">' + items.length + ' أصناف</span></div>' +
+                    items.map(it =>
+                        '<div class="flex flex-wrap items-center justify-between gap-2 p-2.5 rounded-xl bg-slate-50 border border-slate-100">' +
+                            '<span class="text-sm font-bold text-slate-800">' + it.name + '</span>' +
+                            '<div class="flex items-center gap-1.5">' +
+                                '<select aria-label="تصنيف ' + it.name + '" onchange="updateShoppingCategory(\'' + it.id + '\', this.value)" class="max-w-32 bg-white border border-slate-200 rounded-lg px-1.5 py-1 text-[10px] text-slate-600">' +
+                                    SHOPPING_CATEGORIES.map(c => '<option value="' + c + '" ' + (c === it.category ? 'selected' : '') + '>' + c + '</option>').join('') +
+                                '</select>' +
+                                '<button onclick="openBuyModal(\'' + it.id + '\')" class="bg-brand-600 text-white text-xs font-bold px-3 py-1.5 rounded-xl">تم شراؤه</button>' +
+                            '</div>' +
+                        '</div>'
+                    ).join('') +
+                '</div>'
+            ).join('') || '<p class="text-xs text-slate-400 text-center py-2">القائمة فارغة</p>';
 
             document.getElementById('cart-total-display').textContent = formatNum(t.cartTotal);
             document.getElementById('shopping-cart-list').innerHTML = monthData.shoppingCart.map(it => `
