@@ -404,13 +404,19 @@
         </div>
     </div>
 
-    <!-- Installment Modal -->
-    <div id="installment-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4"><div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3.5"><h3 class="text-base font-bold">إضافة قسط أو التزام</h3>
-        <div><label class="block text-xs font-semibold text-slate-600 mb-1">اسم الجهة أو سبب القسط</label><input id="installment-name" type="text" maxlength="80" placeholder="مثال: قسط الغسالة" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"></div>
-        <div><label class="block text-xs font-semibold text-slate-600 mb-1">أصل الدين (ج.م)</label><input id="installment-principal" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="إجمالي المبلغ" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"></div>
-        <div class="grid grid-cols-2 gap-2"><div><label class="block text-xs font-semibold text-slate-600 mb-1">عدد الأشهر</label><input id="installment-count" type="number" min="1" max="240" step="1" placeholder="مثال: 12" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">قيمة القسط (ج.م)</label><input id="installment-amount" type="number" min="0.01" step="0.01" inputmode="decimal" placeholder="القسط الشهري" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm"></div></div>
-        <div><label class="block text-xs font-semibold text-slate-600 mb-1">بداية السداد</label><input id="installment-start" type="month" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm font-bold"></div>
-        <p class="text-[10px] text-slate-400">يمكنك إدخال قيمة القسط الفعلية حتى لو اختلف مجموع الأقساط عن أصل الدين.</p><div class="grid grid-cols-2 gap-2"><button onclick="closeModal('installment-modal')" class="bg-slate-100 py-2.5 rounded-xl text-sm font-bold">إلغاء</button><button onclick="saveInstallment()" class="bg-brand-600 text-white py-2.5 rounded-xl text-sm font-bold">حفظ القسط</button></div></div></div>
+    <!-- Installment / Obligation Modal -->
+    <div id="installment-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3">
+      <div class="bg-white w-full max-w-md max-h-[92vh] overflow-y-auto rounded-3xl p-5 shadow-2xl space-y-3.5">
+        <h3 id="installment-modal-title" class="text-base font-bold">إضافة التزام مالي</h3><input id="installment-edit-id" type="hidden">
+        <div><label class="block text-xs font-semibold text-slate-600 mb-1">نوع الالتزام</label><select id="installment-type" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"><option value="debt">دين / مديونية</option><option value="installment">قسط مشتريات</option><option value="association">جمعية</option><option value="other">التزام آخر</option></select></div>
+        <div><label class="block text-xs font-semibold text-slate-600 mb-1">اسم الجهة أو سبب الالتزام</label><input id="installment-name" type="text" maxlength="80" placeholder="مثال: قسط الغسالة أو جمعية الشغل" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"></div>
+        <div><label class="block text-xs font-semibold text-slate-600 mb-1">أصل الدين / إجمالي المبلغ (اختياري)</label><input id="installment-principal" type="number" min="0" step="0.01" inputmode="decimal" placeholder="لو معروف" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3.5 py-2.5 text-sm"></div>
+        <div class="grid grid-cols-2 gap-2"><div><label class="block text-xs font-semibold text-slate-600 mb-1">بداية الالتزام</label><input id="installment-start" type="month" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm font-bold"></div><div><label class="block text-xs font-semibold text-slate-600 mb-1">عدد الشهور</label><input id="installment-count" type="number" min="1" max="240" step="1" placeholder="مثال: 7" class="w-full bg-slate-50 border border-slate-200 rounded-xl px-3 py-2.5 text-sm"></div></div>
+        <button type="button" onclick="generateInstallmentSchedule()" class="w-full bg-slate-100 text-slate-700 py-2.5 rounded-xl text-xs font-bold">إنشاء جدول الشهور والمبالغ</button>
+        <div class="rounded-xl bg-brand-50 border border-brand-100 p-3 space-y-2"><div class="flex items-center justify-between gap-2"><h4 class="text-xs font-extrabold text-brand-900">جدول السداد الشهري</h4><span id="installment-schedule-total" class="text-[10px] font-bold text-brand-700">الإجمالي: 0 ج.م</span></div><p class="text-[10px] text-slate-500">اكتب مبلغ كل شهر بشكل مستقل؛ تقدر تخلي المبالغ مختلفة تمامًا.</p><div id="installment-schedule-rows" class="space-y-2"><p class="text-[11px] text-slate-400">حدد بداية الالتزام وعدد الشهور ثم أنشئ الجدول.</p></div></div>
+        <div class="grid grid-cols-2 gap-2"><button onclick="closeModal('installment-modal')" class="bg-slate-100 py-2.5 rounded-xl text-sm font-bold">إلغاء</button><button onclick="saveInstallment()" class="bg-brand-600 text-white py-2.5 rounded-xl text-sm font-bold">حفظ الالتزام</button></div>
+      </div>
+    </div>
 
     <!-- New Month Modal -->
     <div id="new-month-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-4">
@@ -759,27 +765,81 @@
             }, err => { console.error('Installments listener failed:', err); showToast('تعذر تحميل الأقساط من السحابة', true); });
         }
 
+        function monthKeyOffset(monthKey, offset) {
+            const d = new Date(Number(monthKey.slice(0,4)), Number(monthKey.slice(5,7)) - 1 + offset, 1);
+            return `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}`;
+        }
+
+        function getInstallmentSchedule(item) {
+            if (Array.isArray(item.schedule) && item.schedule.length) return item.schedule;
+            // Keep compatibility with records created by the earlier fixed-amount version.
+            if (item.startMonth && Number(item.months) > 0 && Number(item.amount) > 0)
+                return Array.from({length:Number(item.months)}, (_,i) => ({month:monthKeyOffset(item.startMonth,i), amount:Number(item.amount)}));
+            return [];
+        }
+        function getInstallmentAmount(item, monthKey) {
+            const row = getInstallmentSchedule(item).find(x => x.month === monthKey);
+            return row ? Number(row.amount) || 0 : 0;
+        }
         function openInstallmentModal() {
-            ['installment-name','installment-principal','installment-count','installment-amount'].forEach(id => document.getElementById(id).value = '');
+            document.getElementById('installment-modal-title').textContent = 'إضافة التزام مالي';
+            document.getElementById('installment-edit-id').value = '';
+            document.getElementById('installment-type').value = 'debt';
+            document.getElementById('installment-name').value = '';
+            document.getElementById('installment-principal').value = '';
+            document.getElementById('installment-count').value = '';
             document.getElementById('installment-start').value = activeMonthKey;
-            openModal('installment-modal');
+            document.getElementById('installment-schedule-rows').innerHTML = '<p class="text-[11px] text-slate-400">حدد بداية الالتزام وعدد الشهور ثم أنشئ الجدول.</p>';
+            updateInstallmentScheduleTotal(); openModal('installment-modal');
         }
-
+        function generateInstallmentSchedule(existingSchedule = null) {
+            const start = document.getElementById('installment-start').value;
+            const count = Number(document.getElementById('installment-count').value);
+            if (!/^\d{4}-\d{2}$/.test(start) || !Number.isInteger(count) || count < 1 || count > 240) {
+                showToast('حدد شهر البداية وعدد الشهور من 1 إلى 240', true); return;
+            }
+            const old = existingSchedule || [...document.querySelectorAll('[data-installment-month]')].map(row => ({month:row.dataset.installmentMonth,amount:Number(row.querySelector('input').value)||0}));
+            document.getElementById('installment-schedule-rows').innerHTML = Array.from({length:count},(_,i) => {
+                const month = monthKeyOffset(start,i), prev = old.find(x => x.month === month);
+                return `<div class="grid grid-cols-[1fr_1.1fr] items-center gap-2" data-installment-month="${month}"><span class="text-xs font-bold text-slate-700">${formatMonthLabel(month)}</span><input type="number" min="0" step="0.01" inputmode="decimal" value="${prev ? Number(prev.amount) : ''}" placeholder="المبلغ بالجنيه" oninput="updateInstallmentScheduleTotal()" class="w-full bg-white border border-brand-200 rounded-lg px-2.5 py-2 text-sm font-bold"></div>`;
+            }).join('');
+            updateInstallmentScheduleTotal();
+        }
+        function updateInstallmentScheduleTotal() {
+            const total = [...document.querySelectorAll('[data-installment-month] input')].reduce((sum,input)=>sum+(Number(input.value)||0),0);
+            const el=document.getElementById('installment-schedule-total'); if(el) el.textContent='الإجمالي: '+formatNum(total)+' ج.م';
+        }
+        function editInstallment(id) {
+            const item=installmentsData.find(x=>x.id===id); if(!item) return;
+            const schedule=getInstallmentSchedule(item); if(!schedule.length) return;
+            document.getElementById('installment-modal-title').textContent='تعديل الالتزام وجدول السداد';
+            document.getElementById('installment-edit-id').value=id;
+            document.getElementById('installment-type').value=item.type||'installment';
+            document.getElementById('installment-name').value=item.name||'';
+            document.getElementById('installment-principal').value=item.principal||'';
+            document.getElementById('installment-start').value=schedule[0].month;
+            document.getElementById('installment-count').value=schedule.length;
+            generateInstallmentSchedule(schedule); openModal('installment-modal');
+        }
         async function saveInstallment() {
-            const name = document.getElementById('installment-name').value.trim();
-            const principal = Number(document.getElementById('installment-principal').value);
-            const months = Number(document.getElementById('installment-count').value);
-            const amount = Number(document.getElementById('installment-amount').value);
-            const startMonth = document.getElementById('installment-start').value;
-            if (!name || !Number.isFinite(principal) || principal <= 0 || !Number.isInteger(months) || months < 1 || months > 240 || !Number.isFinite(amount) || amount <= 0 || !/^\d{4}-\d{2}$/.test(startMonth)) { showToast('راجع بيانات القسط وأكمل كل الخانات بشكل صحيح', true); return; }
-            installmentsData.unshift({ id: 'ins_' + Date.now() + '_' + Math.random().toString(36).slice(2,7), name, principal, months, amount, startMonth, payments: {}, createdAt: Date.now() });
-            await saveInstallments(); closeModal('installment-modal'); renderAll(); showToast('تم حفظ القسط وسيظهر في شهوره المستحقة');
+            const id=document.getElementById('installment-edit-id').value;
+            const type=document.getElementById('installment-type').value;
+            const name=document.getElementById('installment-name').value.trim();
+            const raw=document.getElementById('installment-principal').value.trim();
+            const principal=raw===''?null:Number(raw);
+            const rows=[...document.querySelectorAll('[data-installment-month]')].map(row=>({month:row.dataset.installmentMonth,amount:Number(row.querySelector('input').value)}));
+            if(!name||(principal!==null&&(!Number.isFinite(principal)||principal<0))||!rows.length||rows.some(x=>!Number.isFinite(x.amount)||x.amount<=0)){
+                showToast('اكتب الاسم وتأكد أن لكل شهر مبلغًا أكبر من صفر',true); return;
+            }
+            const old=id?installmentsData.find(x=>x.id===id):null;
+            const record={...(old||{}),id:old?old.id:'ins_'+Date.now()+'_'+Math.random().toString(36).slice(2,7),type,name,principal,schedule:rows,startMonth:rows[0].month,months:rows.length,amount:rows[0].amount,payments:old&&old.payments?old.payments:{},createdAt:old?old.createdAt:Date.now(),updatedAt:Date.now()};
+            if(old) installmentsData=installmentsData.map(x=>x.id===id?record:x); else installmentsData.unshift(record);
+            await saveInstallments(); closeModal('installment-modal'); renderAll(); showToast(old?'تم تحديث الالتزام وجدول السداد':'تم حفظ الالتزام وجدول السداد');
         }
-
         async function toggleInstallmentPaid(id) {
-            const item = installmentsData.find(x => x.id === id); if (!item) return;
-            if (!item.payments || typeof item.payments !== 'object') item.payments = {};
-            item.payments[activeMonthKey] = item.payments[activeMonthKey] !== true;
+            const item=installmentsData.find(x=>x.id===id); if(!item) return;
+            if(!item.payments||typeof item.payments!=='object') item.payments={};
+            item.payments[activeMonthKey]=item.payments[activeMonthKey]!==true;
             await saveInstallments(); renderAll();
         }
 
@@ -896,20 +956,15 @@
         }
 
         function getDueInstallments(monthKey = activeMonthKey) {
-            return installmentsData.filter(item => {
-                if (!item || !/^\d{4}-\d{2}$/.test(item.startMonth) || !Number.isInteger(Number(item.months))) return false;
-                const startIndex = Number(item.startMonth.slice(0,4)) * 12 + Number(item.startMonth.slice(5,7)) - 1;
-                const currentIndex = Number(monthKey.slice(0,4)) * 12 + Number(monthKey.slice(5,7)) - 1;
-                return currentIndex >= startIndex && currentIndex < startIndex + Number(item.months);
-            });
+            return installmentsData.filter(item => getInstallmentAmount(item, monthKey) > 0);
         }
 
         function computeTotals() {
             const cur = monthData.currency || 'ج.م';
             const salary = Number(monthData.salary) || 0;
             const dueInstallments = getDueInstallments();
-            const installmentPaid = dueInstallments.filter(i => i.payments && i.payments[activeMonthKey] === true).reduce((s, i) => s + (Number(i.amount) || 0), 0);
-            const installmentUnpaid = dueInstallments.filter(i => !(i.payments && i.payments[activeMonthKey] === true)).reduce((s, i) => s + (Number(i.amount) || 0), 0);
+            const installmentPaid = dueInstallments.filter(i => i.payments && i.payments[activeMonthKey] === true).reduce((s, i) => s + getInstallmentAmount(i, activeMonthKey), 0);
+            const installmentUnpaid = dueInstallments.filter(i => !(i.payments && i.payments[activeMonthKey] === true)).reduce((s, i) => s + getInstallmentAmount(i, activeMonthKey), 0);
             const fixedPaid = monthData.fixedExpenses.filter(i => i.paid).reduce((s, i) => s + (Number(i.amount) || 0), 0) + installmentPaid;
             const fixedUnpaid = monthData.fixedExpenses.filter(i => !i.paid).reduce((s, i) => s + (Number(i.amount) || 0), 0) + installmentUnpaid;
             const cartTotal = (monthData.shoppingCart || []).reduce((s, i) => s + (Number(i.total) || 0), 0);
@@ -1425,19 +1480,19 @@
             document.getElementById('fixed-unpaid-total').textContent = formatNum(t.fixedUnpaid);
             const dueInstallments = getDueInstallments();
             document.getElementById('installments-list').innerHTML = dueInstallments.map(it => {
-                const paid = !!(it.payments && it.payments[activeMonthKey] === true);
-                const startIndex = Number(it.startMonth.slice(0,4)) * 12 + Number(it.startMonth.slice(5,7)) - 1;
-                const currentIndex = Number(activeMonthKey.slice(0,4)) * 12 + Number(activeMonthKey.slice(5,7)) - 1;
-                const installmentNumber = currentIndex - startIndex + 1;
-                return `<div class="flex items-center justify-between gap-2 p-3 rounded-xl border ${paid?'border-emerald-200 bg-emerald-50/50':'border-amber-100 bg-amber-50/40'}"><label class="flex items-center gap-2 flex-1 cursor-pointer"><input type="checkbox" ${paid?'checked':''} onchange="toggleInstallmentPaid('${it.id}')" class="w-4 h-4 accent-emerald-600"><span class="min-w-0"><span class="block text-sm font-bold ${paid?'line-through text-slate-400':'text-slate-800'}">${it.name}</span><span class="block text-[10px] text-slate-500">القسط ${installmentNumber} من ${it.months} • أصل الدين ${formatNum(it.principal)} ${t.cur}</span></span></label><span class="text-sm font-extrabold ${paid?'text-emerald-700':'text-slate-700'} whitespace-nowrap">${formatNum(it.amount)} ${t.cur}</span></div>`;
-            }).join('') || `<p class="text-xs text-slate-400 text-center py-2">لا توجد أقساط مستحقة في هذا الشهر</p>`;
+                const paid=!!(it.payments&&it.payments[activeMonthKey]===true);
+                const schedule=getInstallmentSchedule(it), number=schedule.findIndex(x=>x.month===activeMonthKey)+1;
+                const amount=getInstallmentAmount(it,activeMonthKey);
+                const typeLabel=({debt:'دين',installment:'قسط مشتريات',association:'جمعية',other:'التزام'})[it.type||'installment'];
+                return `<div class="flex items-center justify-between gap-2 p-3 rounded-xl border ${paid?'border-emerald-200 bg-emerald-50/50':'border-amber-100 bg-amber-50/40'}"><label class="flex items-center gap-2 flex-1 cursor-pointer"><input type="checkbox" ${paid?'checked':''} onchange="toggleInstallmentPaid('${it.id}')" class="w-4 h-4 accent-emerald-600"><span class="min-w-0"><span class="block text-sm font-bold ${paid?'line-through text-slate-400':'text-slate-800'}">${it.name}</span><span class="block text-[10px] text-slate-500">${typeLabel} • الدفعة ${number} من ${schedule.length}</span></span></label><span class="text-sm font-extrabold ${paid?'text-emerald-700':'text-slate-700'} whitespace-nowrap">${formatNum(amount)} ${t.cur}</span></div>`;
+            }).join('') || `<p class="text-xs text-slate-400 text-center py-2">لا توجد التزامات مستحقة في هذا الشهر</p>`;
             document.getElementById('installments-history').innerHTML = installmentsData.map(it => {
-                const startIndex = Number(it.startMonth.slice(0,4)) * 12 + Number(it.startMonth.slice(5,7)) - 1;
-                const endIndex = startIndex + Number(it.months) - 1;
-                const endMonth = `${Math.floor(endIndex / 12)}-${String((endIndex % 12) + 1).padStart(2,'0')}`;
-                const paidCount = Object.values(it.payments || {}).filter(Boolean).length;
-                return `<div class="flex items-center justify-between text-[11px] gap-2"><span class="font-semibold text-slate-700">${it.name} <span class="text-slate-400">(${it.startMonth} إلى ${endMonth})</span></span><span class="text-slate-500 whitespace-nowrap">${paidCount}/${it.months} مدفوع</span></div>`;
-            }).join('') || `<p class="text-[11px] text-slate-400">لا يوجد سجل أقساط حتى الآن</p>`;
+                const schedule=getInstallmentSchedule(it); if(!schedule.length) return '';
+                const paidCount=Object.keys(it.payments||{}).filter(month=>it.payments[month]===true&&schedule.some(row=>row.month===month)).length;
+                const total=schedule.reduce((sum,row)=>sum+(Number(row.amount)||0),0);
+                const typeLabel=({debt:'دين',installment:'قسط',association:'جمعية',other:'التزام'})[it.type||'installment'];
+                return `<div class="flex items-center justify-between gap-2 text-[11px] border-b border-slate-100 py-1.5"><span class="min-w-0"><span class="font-semibold text-slate-700">${it.name}</span><span class="block text-slate-400">${typeLabel} • ${schedule[0].month} إلى ${schedule[schedule.length-1].month} • إجمالي الجدول ${formatNum(total)} ${t.cur}</span></span><span class="text-slate-500 whitespace-nowrap">${paidCount}/${schedule.length} مدفوع</span><button onclick="editInstallment('${it.id}')" class="text-brand-700 font-bold px-2 py-1">تعديل</button></div>`;
+            }).join('') || `<p class="text-[11px] text-slate-400">لا يوجد سجل التزامات حتى الآن</p>`;
 
             document.getElementById('fixed-list').innerHTML = monthData.fixedExpenses.map(it => `
                 <div class="bg-white rounded-2xl p-3.5 border ${it.paid?'border-brand-200 bg-brand-50/30':'border-slate-100'} flex items-center justify-between">
