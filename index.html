@@ -717,16 +717,26 @@
         }
 
         function initFirebaseAuto() {
+            // Initialization is idempotent: window.onload initializes Firebase before bootApp.
+            if (firebaseAuth && firestoreDb) return;
             try {
                 const app = firebase.apps.length ? firebase.apps[0] : firebase.initializeApp(DEFAULT_FIREBASE_CONFIG);
                 firebaseAuth = app.auth();
                 firestoreDb = app.firestore();
-                firestoreDb.enablePersistence({ synchronizeTabs: true }).catch(() => {});
+
+                // Persistence is optional; its failure must not disable Firestore itself.
+                try {
+                    firestoreDb.enablePersistence({ synchronizeTabs: true })
+                        .catch((err) => console.warn('Firestore persistence unavailable:', err));
+                } catch (persistenceErr) {
+                    console.warn('Firestore persistence unavailable:', persistenceErr);
+                }
+
                 setSyncBadge(navigator.onLine);
                 window.addEventListener('online', () => { setSyncBadge(true); saveMonth(true); });
                 window.addEventListener('offline', () => setSyncBadge(false));
             } catch (err) {
-                firestoreDb = null;
+                console.error('Firebase initialization failed:', err);
                 setSyncBadge(false);
                 showLoginError('تعذر الاتصال بخدمات Firebase. راجع إعدادات المشروع.');
             }
@@ -784,7 +794,6 @@
             }
 
             document.getElementById('extra-date').value = new Date().toISOString().split('T')[0];
-            initFirebaseAuto();
             if (!isAdmin()) monthData.salary = 0;
             subscribeMonthRemote();
             renderAll();
