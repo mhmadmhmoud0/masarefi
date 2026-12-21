@@ -950,6 +950,8 @@
 
             const previousFixed = Array.isArray(monthData.fixedExpenses) ? monthData.fixedExpenses : [];
             const newMonth = createEmptyMonth(k, previousFixed, salaryValue);
+            // Persist the current month before switching the active month.
+            await saveMonth(true);
             activeMonthKey = k;
             monthData = newMonth;
             await saveMonth(true);
