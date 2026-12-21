@@ -748,7 +748,10 @@
                 if (!doc.exists) { if (installmentsData.length) saveInstallments(); else renderAll(); return; }
                 const remote = doc.data() || {};
                 const remoteTime = Number(remote.updatedAt) || 0;
-                if (remoteTime < installmentsUpdatedAt) return;
+                if (remoteTime < installmentsUpdatedAt) {
+                    saveInstallments();
+                    return;
+                }
                 installmentsData = Array.isArray(remote.records) ? remote.records : [];
                 installmentsUpdatedAt = remoteTime;
                 localStorage.setItem(INSTALLMENTS_LOCAL_KEY, JSON.stringify({ records: installmentsData, updatedAt: remoteTime }));
