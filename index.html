@@ -859,7 +859,12 @@
             if (installmentsUnsub) { installmentsUnsub(); installmentsUnsub = null; }
             let local = null;
             try { local = JSON.parse(localStorage.getItem(INSTALLMENTS_LOCAL_KEY) || 'null'); } catch {}
-            if (local && Array.isArray(local.records)) { installmentsData = local.records; installmentPaymentArchive = Array.isArray(local.paymentArchive) ? local.paymentArchive : []; installmentsUpdatedAt = Number(local.updatedAt) || 0; }
+            if (local && Array.isArray(local.records)) {
+                installmentsData = local.records;
+                installmentPaymentArchive = Array.isArray(local.paymentArchive) ? local.paymentArchive : buildLegacyInstallmentPaymentArchive();
+                installmentsUpdatedAt = Number(local.updatedAt) || 0;
+                if (!Array.isArray(local.paymentArchive)) localStorage.setItem(INSTALLMENTS_LOCAL_KEY, JSON.stringify({ records: installmentsData, paymentArchive: installmentPaymentArchive, updatedAt: installmentsUpdatedAt }));
+            }
             if (!firestoreDb) { renderAll(); return; }
             installmentsUnsub = getInstallmentsDocRef().onSnapshot(doc => {
                 if (!doc.exists) { if (isAdmin()) saveInstallments(); else renderAll(); return; }
@@ -870,7 +875,7 @@
                     return;
                 }
                 installmentsData = Array.isArray(remote.records) ? remote.records : [];
-                installmentPaymentArchive = Array.isArray(remote.paymentArchive) ? remote.paymentArchive : installmentPaymentArchive;
+                installmentPaymentArchive = Array.isArray(remote.paymentArchive) ? remote.paymentArchive : buildLegacyInstallmentPaymentArchive();
                 installmentsUpdatedAt = remoteTime;
                 localStorage.setItem(INSTALLMENTS_LOCAL_KEY, JSON.stringify({ records: installmentsData, paymentArchive: installmentPaymentArchive, updatedAt: remoteTime }));
                 renderAll();
@@ -892,6 +897,28 @@
         function getInstallmentAmount(item, monthKey) {
             const row = getInstallmentSchedule(item).find(x => x.month === monthKey);
             return row ? Number(row.amount) || 0 : 0;
+        }
+        function buildLegacyInstallmentPaymentArchive() {
+            return installmentsData.flatMap(item => {
+                const schedule = getInstallmentSchedule(item);
+                return Object.entries(item.payments || {}).filter(([, paid]) => paid === true).map(([monthKey]) => {
+                    const row = schedule.find(entry => entry.month === monthKey);
+                    if (!row) return null;
+                    const termNumber = schedule.findIndex(entry => entry.month === monthKey) + 1;
+                    return {
+                        id: 'ins_payment_' + item.id + '_' + monthKey,
+                        obligationId: item.id,
+                        name: item.name,
+                        type: item.type || 'installment',
+                        monthKey,
+                        monthLabel: formatMonthLabel(monthKey),
+                        termNumber,
+                        totalTerms: schedule.length,
+                        amount: Number(row.amount) || 0,
+                        paidAt: 'دفعة سابقة'
+                    };
+                }).filter(Boolean);
+            });
         }
         function openInstallmentModal() {
             document.getElementById('installment-modal-title').textContent = 'إضافة التزام مالي';
@@ -1012,7 +1039,7 @@
                 getInstallmentSchedule(item).every(row => item.payments[row.month] === true)
             ).map(item => item.id);
             if (completedIds.length) {
-                installmentsData = installmentsData.filter(item => !completedIds.includes(item.id));
+                installmentsData.forEach(item => { if (completedIds.includes(item.id)) item.completedAt = activeMonthKey; });
             }
             selectedInstallmentPayments.clear();
             await saveInstallments();
@@ -1078,7 +1105,7 @@
         async function deleteInstallment(id) {
             const item = installmentsData.find(x => x.id === id); if (!item) return;
             if (!confirm('هل تريد إيقاف الالتزام «' + item.name + '» وإخفاءه من القائمة النشطة؟ ستظل الدفعات السابقة محفوظة في الأرشيف.')) return;
-            installmentsData = installmentsData.filter(x => x.id !== id);
+            item.cancelledAt = activeMonthKey;
             selectedInstallmentPayments.delete(id);
             const saved = await saveInstallments();
             renderAll();
@@ -1202,7 +1229,7 @@
         }
 
         function getDueInstallments(monthKey = activeMonthKey) {
-            return installmentsData.filter(item => getInstallmentAmount(item, monthKey) > 0);
+            return installmentsData.filter(item => getInstallmentAmount(item, monthKey) > 0 && !(item.cancelledAt && monthKey >= item.cancelledAt));
         }
 
         function computeTotals() {
@@ -1925,7 +1952,7 @@
 
             document.getElementById('fixed-paid-total').textContent = formatNum(t.fixedPaid);
             document.getElementById('fixed-unpaid-total').textContent = formatNum(t.fixedUnpaid);
-            const dueInstallments = getDueInstallments().filter(item => !(item.payments && item.payments[activeMonthKey] === true));
+            const dueInstallments = getDueInstallments().filter(item => !item.completedAt && !item.cancelledAt && !(item.payments && item.payments[activeMonthKey] === true));
             document.getElementById('installments-list').innerHTML = dueInstallments.map(it => {
                 const schedule = getInstallmentSchedule(it);
                 const number = schedule.findIndex(x => x.month === activeMonthKey) + 1;
@@ -1935,7 +1962,7 @@
                 const selected = selectedInstallmentPayments.has(it.id);
                 return `<div class="flex items-center justify-between gap-2 p-3 rounded-xl border ${selected?'border-emerald-300 bg-emerald-50/70':'border-amber-100 bg-amber-50/40'}"><label class="flex items-center gap-2 flex-1 cursor-pointer"><input type="checkbox" ${selected?'checked':''} onchange="toggleInstallmentPaid('${it.id}', this.checked)" class="w-4 h-4 accent-emerald-600"><span class="min-w-0"><span class="block text-sm font-bold text-slate-800">${shoppingSafeText(it.name)}</span><span class="block text-[10px] text-slate-500">${typeLabel} • الدفعة ${number} من ${schedule.length} • متبقي ${remaining} شهور</span></span></label><span class="text-sm font-extrabold text-slate-700 whitespace-nowrap">${formatNum(amount)} ${t.cur}</span></div>`;
             }).join('') || `<p class="text-xs text-slate-400 text-center py-2">لا توجد التزامات مستحقة غير مدفوعة في هذا الشهر</p>`;
-            document.getElementById('installments-history').innerHTML = installmentsData.map(it => {
+            document.getElementById('installments-history').innerHTML = installmentsData.filter(it => !it.completedAt && !it.cancelledAt).map(it => {
                 const schedule = getInstallmentSchedule(it); if (!schedule.length) return '';
                 const paidCount = Object.keys(it.payments || {}).filter(month => it.payments[month] === true && schedule.some(row => row.month === month)).length;
                 const remaining = schedule.length - paidCount;
