@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128">
+<defs>
+ <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#fffaf0"/><stop offset="1" stop-color="#eee5d4"/></linearGradient>
+ <linearGradient id="gold" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#f2d28a"/><stop offset="1" stop-color="#b98736"/></linearGradient>
+ <filter id="shadow" x="-30%" y="-30%" width="160%" height="160%"><feDropShadow dx="0" dy="3" stdDeviation="2.5" flood-color="#45351f" flood-opacity=".25"/></filter>
+</defs>
+<rect x="5" y="5" width="118" height="118" rx="27" fill="url(#bg)" stroke="#d8c8a8" stroke-width="2"/>
+<path d="M23 48 64 17 105 48" fill="none" stroke="url(#gold)" stroke-width="8" stroke-linecap="round" stroke-linejoin="round" filter="url(#shadow)"/>
+<rect x="54" y="34" width="8" height="8" rx="2" fill="#315846"/><rect x="67" y="34" width="8" height="8" rx="2" fill="#315846"/>
+<g filter="url(#shadow)">
+ <path d="M29 76h68a7 7 0 0 1 7 7v22H29a7 7 0 0 1-7-7V83a7 7 0 0 1 7-7Z" fill="#80502f" stroke="#5b3825" stroke-width="2"/>
+ <path d="M22 87h77" stroke="#d8b77b" stroke-width="2" stroke-dasharray="3 4"/>
+ <circle cx="89" cy="91" r="5" fill="url(#gold)" stroke="#8c672c"/>
+ <circle cx="39" cy="67" r="13" fill="url(#gold)" stroke="#9b702d" stroke-width="2"/>
+ <path d="M34 67h10m-5-5v10" stroke="#76501e" stroke-width="2" stroke-linecap="round"/>
+</g>
+<text x="67" y="91" text-anchor="middle" font-family="serif" font-size="48" font-weight="bold" fill="#244b39" stroke="#d5ad5d" stroke-width="1.5" paint-order="stroke">م</text>
+</svg>
