@@ -242,7 +242,8 @@
                 <p id="fixed-empty-hint" class="hidden text-center text-xs text-slate-400 py-3">لا توجد بنود أساسية معلّقة. تقدر تضيف مصروفاتك اليومية من خانة المصاريف اليومية.</p>
                 <div class="bg-white rounded-2xl p-3.5 border border-slate-100 space-y-3">
                     <div class="flex items-center justify-between gap-2"><div><h3 class="text-sm font-extrabold text-slate-900">الأقساط والالتزامات</h3><p class="text-[11px] text-slate-500">تظهر تلقائيًا في كل شهر مستحق حتى آخر قسط</p></div><button onclick="openInstallmentModal()" class="bg-brand-600 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1"><i data-lucide="plus" class="w-4 h-4"></i> إضافة قسط</button></div>
-                    <div id="installments-list" class="space-y-2"></div><div class="border-t border-slate-100 pt-2"><h4 class="text-xs font-bold text-slate-600 mb-2">سجل الأقساط</h4><div id="installments-history" class="space-y-1.5"></div></div>
+                    <div class="grid grid-cols-2 gap-2"><button id="installment-confirm-payments-btn" type="button" onclick="openInstallmentArchiveConfirm()" class="rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white py-2.5 text-xs font-extrabold">تأكيد دفع المحدد (0)</button><button type="button" onclick="openInstallmentPaymentArchive()" class="rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 text-xs font-extrabold">أرشيف الدفعات</button></div>
+                    <div id="installments-list" class="space-y-2"></div><div class="border-t border-slate-100 pt-2"><h4 class="text-xs font-bold text-slate-600 mb-2">الالتزامات النشطة</h4><div id="installments-history" class="space-y-1.5"></div></div>
                 </div>
             </section>
 
@@ -474,7 +475,9 @@
 
     <div id="shopping-history-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3"><div class="bg-white w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-3xl p-5 shadow-2xl space-y-3"><div class="flex items-center justify-between"><h3 class="font-extrabold text-base">هيستوري مشتريات البيت</h3><button type="button" onclick="closeModal('shopping-history-modal')" class="text-slate-500 text-xl">×</button></div><div id="shopping-history-list" class="space-y-3"></div></div></div>
     <div id="fixed-archive-confirm-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3"><div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3"><h3 class="font-extrabold text-base">تأكيد وأرشفة المصروفات الثابتة</h3><p id="fixed-archive-confirm-summary" class="text-xs text-slate-500"></p><div class="grid grid-cols-2 gap-2"><button type="button" onclick="closeModal('fixed-archive-confirm-modal')" class="bg-slate-100 text-slate-700 rounded-xl py-2.5 text-sm font-bold">رجوع</button><button type="button" onclick="confirmFixedArchive()" class="bg-emerald-700 text-white rounded-xl py-2.5 text-sm font-bold">تأكيد وأرشفة</button></div></div></div>
-    <div id="fixed-archive-history-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3"><div class="bg-white w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-3xl p-5 shadow-2xl space-y-3"><div class="flex items-center justify-between"><h3 class="font-extrabold text-base">أرشيف المصروفات الثابتة</h3><button type="button" onclick="closeModal('fixed-archive-history-modal')" class="text-slate-500 text-xl">×</button></div><div id="fixed-archive-history-list" class="space-y-3"></div></div></div>
+    <div id="fixed-archive-history-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3"><div class="bg-white w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-3xl p-5 shadow-2xl space-y-3"><div class="flex items-center justify-between"><h3 class="font-extrabold text-base">أرشيف المصروفات الثابتة</h3><button type="button" onclick="closeModal('fixed-archive-history-modal')" class="text-slate-500 text-xl">×</button></div><div class="flex items-center justify-between gap-2"><span id="fixed-archive-selected-count" class="text-[10px] text-slate-500">0 محدد</span><button type="button" onclick="deleteSelectedFixedArchives()" class="rounded-lg bg-rose-50 text-rose-700 px-3 py-2 text-xs font-bold">حذف المحدد</button></div><div id="fixed-archive-history-list" class="space-y-3"></div></div></div>
+    <div id="installment-archive-confirm-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3"><div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3"><h3 class="font-extrabold text-base">تأكيد دفع الأقساط والالتزامات</h3><p id="installment-archive-confirm-summary" class="text-xs text-slate-500"></p><div class="grid grid-cols-2 gap-2"><button type="button" onclick="closeModal('installment-archive-confirm-modal')" class="bg-slate-100 text-slate-700 rounded-xl py-2.5 text-sm font-bold">رجوع</button><button type="button" onclick="confirmInstallmentArchive()" class="bg-emerald-700 text-white rounded-xl py-2.5 text-sm font-bold">تأكيد الدفع</button></div></div></div>
+    <div id="installment-payment-archive-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3"><div class="bg-white w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-3xl p-5 shadow-2xl space-y-3"><div class="flex items-center justify-between"><h3 class="font-extrabold text-base">أرشيف دفعات الأقساط والالتزامات</h3><button type="button" onclick="closeModal('installment-payment-archive-modal')" class="text-slate-500 text-xl">×</button></div><div class="flex items-center justify-between gap-2"><span id="installment-archive-selected-count" class="text-[10px] text-slate-500">0 محدد</span><button type="button" onclick="deleteSelectedInstallmentArchivePayments()" class="rounded-lg bg-rose-50 text-rose-700 px-3 py-2 text-xs font-bold">حذف المحدد</button></div><div id="installment-payment-archive-list" class="space-y-2"></div></div></div>
 
     <!-- Installment / Obligation Modal -->
     <div id="installment-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3">
@@ -621,6 +624,10 @@
         let firestoreUnsub = null;
         let installmentsUnsub = null;
         let installmentsData = [];
+        let installmentPaymentArchive = [];
+        let selectedInstallmentPayments = new Set();
+        let selectedInstallmentArchiveIds = new Set();
+        let selectedFixedArchiveIds = new Set();
         let installmentsUpdatedAt = 0;
         let additionalIncomeTransactions = [];
         let isRemoteApplying = false;
@@ -838,7 +845,7 @@
 
         function saveInstallments() {
             installmentsUpdatedAt = Date.now();
-            const payload = { records: installmentsData, updatedAt: installmentsUpdatedAt };
+            const payload = { records: installmentsData, paymentArchive: installmentPaymentArchive, updatedAt: installmentsUpdatedAt };
             localStorage.setItem(INSTALLMENTS_LOCAL_KEY, JSON.stringify(payload));
             if (!firestoreDb) return Promise.resolve(false);
             return getInstallmentsDocRef().set(payload, { merge: true }).then(() => true).catch(err => {
@@ -852,7 +859,7 @@
             if (installmentsUnsub) { installmentsUnsub(); installmentsUnsub = null; }
             let local = null;
             try { local = JSON.parse(localStorage.getItem(INSTALLMENTS_LOCAL_KEY) || 'null'); } catch {}
-            if (local && Array.isArray(local.records)) { installmentsData = local.records; installmentsUpdatedAt = Number(local.updatedAt) || 0; }
+            if (local && Array.isArray(local.records)) { installmentsData = local.records; installmentPaymentArchive = Array.isArray(local.paymentArchive) ? local.paymentArchive : []; installmentsUpdatedAt = Number(local.updatedAt) || 0; }
             if (!firestoreDb) { renderAll(); return; }
             installmentsUnsub = getInstallmentsDocRef().onSnapshot(doc => {
                 if (!doc.exists) { if (isAdmin()) saveInstallments(); else renderAll(); return; }
@@ -863,8 +870,9 @@
                     return;
                 }
                 installmentsData = Array.isArray(remote.records) ? remote.records : [];
+                installmentPaymentArchive = Array.isArray(remote.paymentArchive) ? remote.paymentArchive : installmentPaymentArchive;
                 installmentsUpdatedAt = remoteTime;
-                localStorage.setItem(INSTALLMENTS_LOCAL_KEY, JSON.stringify({ records: installmentsData, updatedAt: remoteTime }));
+                localStorage.setItem(INSTALLMENTS_LOCAL_KEY, JSON.stringify({ records: installmentsData, paymentArchive: installmentPaymentArchive, updatedAt: remoteTime }));
                 renderAll();
             }, err => { console.error('Installments listener failed:', err); showToast('تعذر تحميل الأقساط من السحابة', true); });
         }
@@ -945,20 +953,136 @@
             if(old) installmentsData=installmentsData.map(x=>x.id===id?record:x); else installmentsData.unshift(record);
             await saveInstallments(); closeModal('installment-modal'); renderAll(); showToast(old?'تم تحديث الالتزام وجدول السداد':'تم حفظ الالتزام وجدول السداد');
         }
-        async function toggleInstallmentPaid(id) {
-            const item=installmentsData.find(x=>x.id===id); if(!item) return;
-            if(!item.payments||typeof item.payments!=='object') item.payments={};
-            item.payments[activeMonthKey]=item.payments[activeMonthKey]!==true;
-            await saveInstallments(); renderAll();
+        function toggleInstallmentPaid(id, checked) {
+            if (!installmentsData.some(item => item.id === id)) return;
+            if (checked) selectedInstallmentPayments.add(id);
+            else selectedInstallmentPayments.delete(id);
+            renderAll();
+        }
+
+        function openInstallmentArchiveConfirm() {
+            const selected = installmentsData.filter(item =>
+                selectedInstallmentPayments.has(item.id) &&
+                getInstallmentAmount(item, activeMonthKey) > 0 &&
+                !(item.payments && item.payments[activeMonthKey] === true)
+            );
+            if (!selected.length) { showToast('حدد الأقساط التي دفعتها أولاً'); return; }
+            const total = selected.reduce((sum, item) => sum + getInstallmentAmount(item, activeMonthKey), 0);
+            document.getElementById('installment-archive-confirm-summary').textContent =
+                'سيتم تسجيل دفع ' + selected.length + ' التزام بإجمالي ' + formatNum(total) +
+                ' ' + (monthData.currency || 'ج.م') + ' عن شهر ' + formatMonthLabel(activeMonthKey) +
+                '. وسيقل المتبقي من مدة كل التزام شهرًا واحدًا.';
+            openModal('installment-archive-confirm-modal');
+        }
+
+        async function confirmInstallmentArchive() {
+            const selected = installmentsData.filter(item =>
+                selectedInstallmentPayments.has(item.id) &&
+                getInstallmentAmount(item, activeMonthKey) > 0 &&
+                !(item.payments && item.payments[activeMonthKey] === true)
+            );
+            if (!selected.length) {
+                closeModal('installment-archive-confirm-modal');
+                showToast('لا توجد أقساط محددة للتأكيد');
+                return;
+            }
+            const paidAt = formatNow();
+            selected.forEach(item => {
+                const amount = getInstallmentAmount(item, activeMonthKey);
+                if (!item.payments || typeof item.payments !== 'object') item.payments = {};
+                item.payments[activeMonthKey] = true;
+                const paymentId = 'ins_payment_' + item.id + '_' + activeMonthKey;
+                if (!installmentPaymentArchive.some(entry => entry.id === paymentId)) {
+                    const schedule = getInstallmentSchedule(item);
+                    installmentPaymentArchive.unshift({
+                        id: paymentId,
+                        obligationId: item.id,
+                        name: item.name,
+                        type: item.type || 'installment',
+                        monthKey: activeMonthKey,
+                        monthLabel: formatMonthLabel(activeMonthKey),
+                        termNumber: schedule.findIndex(row => row.month === activeMonthKey) + 1,
+                        totalTerms: schedule.length,
+                        amount,
+                        paidAt
+                    });
+                }
+            });
+            const completedIds = selected.filter(item =>
+                getInstallmentSchedule(item).every(row => item.payments[row.month] === true)
+            ).map(item => item.id);
+            if (completedIds.length) {
+                installmentsData = installmentsData.filter(item => !completedIds.includes(item.id));
+            }
+            selectedInstallmentPayments.clear();
+            await saveInstallments();
+            closeModal('installment-archive-confirm-modal');
+            renderAll();
+            showToast(completedIds.length
+                ? 'تم تأكيد الدفع واكتمال ' + completedIds.length + ' التزام'
+                : 'تم تأكيد الدفع وتحديث الشهور المتبقية');
+        }
+
+        function openInstallmentPaymentArchive() {
+            selectedInstallmentArchiveIds.clear();
+            renderInstallmentPaymentArchive();
+            openModal('installment-payment-archive-modal');
+        }
+
+        function renderInstallmentPaymentArchive() {
+            const host = document.getElementById('installment-payment-archive-list');
+            if (!host) return;
+            host.innerHTML = installmentPaymentArchive.map(entry => `
+                <div class="flex items-center gap-2 rounded-xl border border-slate-200 bg-white p-3">
+                    <input type="checkbox" aria-label="تحديد الدفعة للحذف" ${selectedInstallmentArchiveIds.has(entry.id) ? 'checked' : ''}
+                        onchange="toggleInstallmentArchiveSelection('${entry.id}', this.checked)" class="w-4 h-4 accent-rose-600 shrink-0">
+                    <div class="min-w-0 flex-1">
+                        <div class="text-xs font-extrabold text-slate-800">${shoppingSafeText(entry.name || 'التزام مالي')}</div>
+                        <div class="text-[10px] text-slate-500">${shoppingSafeText(entry.monthLabel || formatMonthLabel(entry.monthKey))} • الدفعة ${Number(entry.termNumber) || 1} من ${Number(entry.totalTerms) || 1}</div>
+                        <div class="text-[10px] text-slate-400">${shoppingSafeText(entry.paidAt || '')}</div>
+                    </div>
+                    <strong class="text-xs text-emerald-700 whitespace-nowrap">${formatNum(entry.amount)} ${shoppingSafeText(monthData.currency || 'ج.م')}</strong>
+                    <button type="button" onclick="deleteInstallmentArchivePayment('${entry.id}')" class="text-rose-600 text-xs font-bold px-1">حذف</button>
+                </div>`).join('') || '<p class="text-center text-xs text-slate-400 py-6">لا توجد دفعات مؤرشفة حتى الآن.</p>';
+            const count = document.getElementById('installment-archive-selected-count');
+            if (count) count.textContent = selectedInstallmentArchiveIds.size + ' محدد';
+        }
+
+        function toggleInstallmentArchiveSelection(id, checked) {
+            if (checked) selectedInstallmentArchiveIds.add(id);
+            else selectedInstallmentArchiveIds.delete(id);
+            renderInstallmentPaymentArchive();
+        }
+
+        async function deleteInstallmentArchivePayment(id) {
+            if (!installmentPaymentArchive.some(entry => entry.id === id)) return;
+            if (!confirm('حذف سجل الدفعة من الأرشيف فقط؟ لن يتغير وضع الالتزام أو عدد الشهور المسجلة كمدفوعة.')) return;
+            installmentPaymentArchive = installmentPaymentArchive.filter(entry => entry.id !== id);
+            selectedInstallmentArchiveIds.delete(id);
+            await saveInstallments();
+            renderInstallmentPaymentArchive();
+            showToast('تم حذف سجل الدفعة من الأرشيف');
+        }
+
+        async function deleteSelectedInstallmentArchivePayments() {
+            if (!selectedInstallmentArchiveIds.size) { showToast('حدد سجلات الدفعات المراد حذفها'); return; }
+            if (!confirm('حذف ' + selectedInstallmentArchiveIds.size + ' سجل من الأرشيف فقط؟ لن تتغير حالة الأقساط.')) return;
+            const ids = new Set(selectedInstallmentArchiveIds);
+            installmentPaymentArchive = installmentPaymentArchive.filter(entry => !ids.has(entry.id));
+            selectedInstallmentArchiveIds.clear();
+            await saveInstallments();
+            renderInstallmentPaymentArchive();
+            showToast('تم حذف السجلات المحددة من الأرشيف');
         }
 
         async function deleteInstallment(id) {
-            const item=installmentsData.find(x=>x.id===id); if(!item) return;
-            if(!confirm('هل أنت متأكد من حذف الالتزام «'+item.name+'»؟ سيتم حذف جدول السداد وسجل الدفعات المرتبط به من الحسابين.')) return;
-            installmentsData=installmentsData.filter(x=>x.id!==id);
-            const saved=await saveInstallments();
+            const item = installmentsData.find(x => x.id === id); if (!item) return;
+            if (!confirm('هل تريد إيقاف الالتزام «' + item.name + '» وإخفاءه من القائمة النشطة؟ ستظل الدفعات السابقة محفوظة في الأرشيف.')) return;
+            installmentsData = installmentsData.filter(x => x.id !== id);
+            selectedInstallmentPayments.delete(id);
+            const saved = await saveInstallments();
             renderAll();
-            if(saved) showToast('تم حذف الالتزام');
+            if (saved) showToast('تم إيقاف الالتزام مع الاحتفاظ بسجل دفعاته');
         }
 
         function setSyncBadge(online) {
@@ -1354,13 +1478,47 @@
             showToast('تم تأكيد الدفع وأرشفة البنود المحددة');
         }
         function openFixedArchiveHistory() {
+            selectedFixedArchiveIds.clear();
+            renderFixedArchiveHistory();
+            openModal('fixed-archive-history-modal');
+        }
+
+        function renderFixedArchiveHistory() {
             const archives = monthData.fixedArchives || [];
             const host = document.getElementById('fixed-archive-history-list');
             host.innerHTML = archives.map(archive => {
                 const rows = (archive.items || []).map(item => `<div class="flex justify-between gap-2 text-xs py-1"><span>${shoppingSafeText(item.name)}</span><strong>${formatNum(item.amount)} ${shoppingSafeText(monthData.currency || 'ج.م')}</strong></div>`).join('');
-                return `<div class="rounded-xl border border-slate-200 p-3 space-y-2"><div class="flex justify-between gap-2"><span class="text-xs font-bold text-slate-500">${shoppingSafeText(archive.date || '')}</span><strong class="text-sm text-emerald-700">${formatNum(archive.total)} ${shoppingSafeText(monthData.currency || 'ج.م')}</strong></div><div class="border-t border-slate-100 pt-2">${rows}</div></div>`;
+                return `<div class="rounded-xl border border-slate-200 p-3 space-y-2"><div class="flex items-center justify-between gap-2"><label class="flex items-center gap-2 text-xs font-bold text-slate-600"><input type="checkbox" ${selectedFixedArchiveIds.has(archive.id)?'checked':''} onchange="toggleFixedArchiveSelection('${archive.id}', this.checked)" class="w-4 h-4 accent-rose-600"><span>${shoppingSafeText(archive.date || '')}</span></label><div class="flex items-center gap-2"><strong class="text-sm text-emerald-700">${formatNum(archive.total)} ${shoppingSafeText(monthData.currency || 'ج.م')}</strong><button type="button" onclick="deleteFixedArchive('${archive.id}')" class="text-rose-600 text-xs font-bold">حذف</button></div></div><div class="border-t border-slate-100 pt-2">${rows}</div></div>`;
             }).join('') || '<p class="text-center text-sm text-slate-400 py-5">لا يوجد أرشيف مصروفات ثابتة لهذا الشهر حتى الآن.</p>';
-            openModal('fixed-archive-history-modal');
+            const count = document.getElementById('fixed-archive-selected-count');
+            if (count) count.textContent = selectedFixedArchiveIds.size + ' محدد';
+        }
+
+        function toggleFixedArchiveSelection(id, checked) {
+            if (checked) selectedFixedArchiveIds.add(id);
+            else selectedFixedArchiveIds.delete(id);
+            renderFixedArchiveHistory();
+        }
+
+        function deleteFixedArchive(id) {
+            if (!(monthData.fixedArchives || []).some(archive => archive.id === id)) return;
+            if (!confirm('حذف سجل الأرشيف المحدد فقط؟ لن تتغير المصروفات أو الدفعات المسجلة في الشهر.')) return;
+            monthData.fixedArchives = monthData.fixedArchives.filter(archive => archive.id !== id);
+            selectedFixedArchiveIds.delete(id);
+            saveMonth(true);
+            renderFixedArchiveHistory();
+            showToast('تم حذف سجل الأرشيف فقط');
+        }
+
+        function deleteSelectedFixedArchives() {
+            if (!selectedFixedArchiveIds.size) { showToast('حدد سجلات الأرشيف المراد حذفها'); return; }
+            if (!confirm('حذف ' + selectedFixedArchiveIds.size + ' سجل من الأرشيف فقط؟')) return;
+            const ids = new Set(selectedFixedArchiveIds);
+            monthData.fixedArchives = (monthData.fixedArchives || []).filter(archive => !ids.has(archive.id));
+            selectedFixedArchiveIds.clear();
+            saveMonth(true);
+            renderFixedArchiveHistory();
+            showToast('تم حذف السجلات المحددة من الأرشيف');
         }
 
         function openFixedModal(id = null) {
@@ -1761,21 +1919,26 @@
 
             document.getElementById('fixed-paid-total').textContent = formatNum(t.fixedPaid);
             document.getElementById('fixed-unpaid-total').textContent = formatNum(t.fixedUnpaid);
-            const dueInstallments = getDueInstallments();
+            const dueInstallments = getDueInstallments().filter(item => !(item.payments && item.payments[activeMonthKey] === true));
             document.getElementById('installments-list').innerHTML = dueInstallments.map(it => {
-                const paid=!!(it.payments&&it.payments[activeMonthKey]===true);
-                const schedule=getInstallmentSchedule(it), number=schedule.findIndex(x=>x.month===activeMonthKey)+1;
-                const amount=getInstallmentAmount(it,activeMonthKey);
-                const typeLabel=({debt:'دين',installment:'قسط مشتريات',association:'جمعية',other:'التزام'})[it.type||'installment'];
-                return `<div class="flex items-center justify-between gap-2 p-3 rounded-xl border ${paid?'border-emerald-200 bg-emerald-50/50':'border-amber-100 bg-amber-50/40'}"><label class="flex items-center gap-2 flex-1 cursor-pointer"><input type="checkbox" ${paid?'checked':''} onchange="toggleInstallmentPaid('${it.id}')" class="w-4 h-4 accent-emerald-600"><span class="min-w-0"><span class="block text-sm font-bold ${paid?'line-through text-slate-400':'text-slate-800'}">${it.name}</span><span class="block text-[10px] text-slate-500">${typeLabel} • الدفعة ${number} من ${schedule.length}</span></span></label><span class="text-sm font-extrabold ${paid?'text-emerald-700':'text-slate-700'} whitespace-nowrap">${formatNum(amount)} ${t.cur}</span></div>`;
-            }).join('') || `<p class="text-xs text-slate-400 text-center py-2">لا توجد التزامات مستحقة في هذا الشهر</p>`;
+                const schedule = getInstallmentSchedule(it);
+                const number = schedule.findIndex(x => x.month === activeMonthKey) + 1;
+                const amount = getInstallmentAmount(it, activeMonthKey);
+                const remaining = schedule.filter(row => !(it.payments && it.payments[row.month] === true)).length;
+                const typeLabel = ({debt:'دين',installment:'قسط مشتريات',association:'جمعية',other:'التزام'})[it.type || 'installment'];
+                const selected = selectedInstallmentPayments.has(it.id);
+                return `<div class="flex items-center justify-between gap-2 p-3 rounded-xl border ${selected?'border-emerald-300 bg-emerald-50/70':'border-amber-100 bg-amber-50/40'}"><label class="flex items-center gap-2 flex-1 cursor-pointer"><input type="checkbox" ${selected?'checked':''} onchange="toggleInstallmentPaid('${it.id}', this.checked)" class="w-4 h-4 accent-emerald-600"><span class="min-w-0"><span class="block text-sm font-bold text-slate-800">${shoppingSafeText(it.name)}</span><span class="block text-[10px] text-slate-500">${typeLabel} • الدفعة ${number} من ${schedule.length} • متبقي ${remaining} شهور</span></span></label><span class="text-sm font-extrabold text-slate-700 whitespace-nowrap">${formatNum(amount)} ${t.cur}</span></div>`;
+            }).join('') || `<p class="text-xs text-slate-400 text-center py-2">لا توجد التزامات مستحقة غير مدفوعة في هذا الشهر</p>`;
             document.getElementById('installments-history').innerHTML = installmentsData.map(it => {
-                const schedule=getInstallmentSchedule(it); if(!schedule.length) return '';
-                const paidCount=Object.keys(it.payments||{}).filter(month=>it.payments[month]===true&&schedule.some(row=>row.month===month)).length;
-                const total=schedule.reduce((sum,row)=>sum+(Number(row.amount)||0),0);
-                const typeLabel=({debt:'دين',installment:'قسط',association:'جمعية',other:'التزام'})[it.type||'installment'];
-                return `<div class="flex items-center justify-between gap-2 text-[11px] border-b border-slate-100 py-1.5"><span class="min-w-0"><span class="font-semibold text-slate-700">${it.name}</span><span class="block text-slate-400">${typeLabel} • ${schedule[0].month} إلى ${schedule[schedule.length-1].month} • إجمالي الجدول ${formatNum(total)} ${t.cur}</span></span><span class="text-slate-500 whitespace-nowrap">${paidCount}/${schedule.length} مدفوع</span><span class="flex items-center gap-1 shrink-0"><button onclick="editInstallment('${it.id}')" class="text-brand-700 font-bold px-2 py-1">تعديل</button><button onclick="deleteInstallment('${it.id}')" class="text-red-600 font-bold px-2 py-1">حذف</button></span></div>`;
-            }).join('') || `<p class="text-[11px] text-slate-400">لا يوجد سجل التزامات حتى الآن</p>`;
+                const schedule = getInstallmentSchedule(it); if (!schedule.length) return '';
+                const paidCount = Object.keys(it.payments || {}).filter(month => it.payments[month] === true && schedule.some(row => row.month === month)).length;
+                const remaining = schedule.length - paidCount;
+                const total = schedule.reduce((sum, row) => sum + (Number(row.amount) || 0), 0);
+                const typeLabel = ({debt:'دين',installment:'قسط',association:'جمعية',other:'التزام'})[it.type || 'installment'];
+                return `<div class="flex items-center justify-between gap-2 text-[11px] border-b border-slate-100 py-1.5"><span class="min-w-0"><span class="font-semibold text-slate-700">${shoppingSafeText(it.name)}</span><span class="block text-slate-400">${typeLabel} • إجمالي الجدول ${formatNum(total)} ${t.cur}</span></span><span class="text-slate-500 whitespace-nowrap">متبقي ${remaining} من ${schedule.length}</span><span class="flex items-center gap-1 shrink-0"><button onclick="editInstallment('${it.id}')" class="text-brand-700 font-bold px-2 py-1">تعديل</button><button onclick="deleteInstallment('${it.id}')" class="text-red-600 font-bold px-2 py-1">إيقاف</button></span></div>`;
+            }).join('') || `<p class="text-[11px] text-slate-400">لا توجد التزامات نشطة</p>`;
+            const installmentConfirmButton = document.getElementById('installment-confirm-payments-btn');
+            if (installmentConfirmButton) installmentConfirmButton.textContent = 'تأكيد دفع المحدد (' + selectedInstallmentPayments.size + ')';
 
             const activeFixedItems = monthData.fixedExpenses.filter(it => !it.archived);
             document.getElementById('fixed-list').innerHTML = activeFixedItems.map(it => `
