@@ -8,7 +8,8 @@
     <script src="https://cdn.tailwindcss.com"></script>
     <link rel="preconnect" href="https://fonts.googleapis.com">
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link href="https://fonts.googleapis.com/css2?family=Aref+Ruqaa:wght@400;700&family=IBM+Plex+Sans+Arabic:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+    <link rel="icon" type="image/svg+xml" href="./favicon.svg">
     <script src="https://unpkg.com/lucide@latest"></script>
     <!-- Firebase Compat SDK for seamless offline/online fallback inside single-file HTML -->
     <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
@@ -19,7 +20,7 @@
         tailwind.config = {
             theme: {
                 extend: {
-                    fontFamily: { cairo: ['Cairo', 'system-ui', 'Tahoma', 'Arial', 'sans-serif'] },
+                    fontFamily: { cairo: ['IBM Plex Sans Arabic', 'system-ui', 'Tahoma', 'Arial', 'sans-serif'], ruqaa: ['Aref Ruqaa', 'serif'] },
                     colors: {
                         brand: { 50: '#eef2ff', 100: '#e0e7ff', 400: '#818cf8', 500: '#6366f1', 600: '#4f46e5', 700: '#4338ca', 900: '#312e81' }
                     }
@@ -28,7 +29,8 @@
         }
     </script>
     <style>
-        body { font-family: 'Cairo', system-ui, Tahoma, Arial, sans-serif; background-color: #f6f7fc; background-image: radial-gradient(ellipse at 8% 8%, rgba(129, 140, 248, .13) 0%, transparent 38%), radial-gradient(ellipse at 92% 28%, rgba(96, 165, 250, .11) 0%, transparent 34%), radial-gradient(ellipse at 52% 100%, rgba(196, 181, 253, .10) 0%, transparent 42%); background-attachment: fixed; color: #172033; -webkit-tap-highlight-color: transparent; }
+        .brand-word { font-family: 'Aref Ruqaa', serif !important; font-weight: 700; letter-spacing: 0; line-height: 1.25; }
+        body { font-family: 'IBM Plex Sans Arabic', system-ui, Tahoma, Arial, sans-serif; background-color: #f6f7fc; background-image: radial-gradient(ellipse at 8% 8%, rgba(129, 140, 248, .13) 0%, transparent 38%), radial-gradient(ellipse at 92% 28%, rgba(96, 165, 250, .11) 0%, transparent 34%), radial-gradient(ellipse at 52% 100%, rgba(196, 181, 253, .10) 0%, transparent 42%); background-attachment: fixed; color: #172033; -webkit-tap-highlight-color: transparent; }
         #app-shell { padding-bottom: 92px; }
         #app-shell > header { background: linear-gradient(115deg, #111827 0%, #1e1b4b 100%); }
         #app-shell > header .bg-slate-800\/95 { background: rgba(30, 41, 79, .94); }
@@ -96,7 +98,7 @@
                 <div class="w-16 h-16 mx-auto rounded-2xl bg-brand-600 flex items-center justify-center shadow-lg shadow-brand-600/30">
                     <i data-lucide="wallet" class="w-8 h-8 text-white"></i>
                 </div>
-                <h1 class="text-2xl font-extrabold text-slate-900">مصاريفي</h1>
+                <h1 class="brand-word text-3xl text-slate-900">مصاريفي</h1>
                 <p class="text-xs text-slate-500">إدارة المرتب ومصاريف البيت • مزامنة فورية وأوف لاين</p>
             </div>
 
@@ -118,7 +120,7 @@
                     <img id="user-avatar" src="./الزوج.png" alt="صورة المستخدم" class="shrink-0">
                     <div class="min-w-0">
                         <div class="flex items-center gap-1.5">
-                            <h1 class="text-sm font-extrabold truncate">مصاريفي</h1>
+                            <h1 class="brand-word text-xl truncate">مصاريفي</h1>
                             <span id="sync-badge" class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-500/20 text-amber-300 border border-amber-400/30">أوف لاين</span>
                         </div>
                         <p id="user-role-label" class="text-[10px] text-brand-400 truncate"></p>
