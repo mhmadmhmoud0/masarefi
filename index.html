@@ -142,7 +142,10 @@
                     <span class="text-xs font-bold text-slate-200 flex items-center gap-1 shrink-0">
                         <i data-lucide="calendar-days" class="w-4 h-4 text-brand-400"></i> الشهر:
                     </span>
-                    <select id="month-selector" onchange="onMonthChange(this.value)" class="flex-1 max-w-[195px] bg-slate-900 text-white border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold"></select>
+                    <select id="month-selector" onchange="onMonthChange(this.value)" aria-label="اختيار شهر من الأرشيف" class="flex-1 min-w-0 max-w-[195px] bg-slate-900 text-white border border-slate-700 rounded-xl px-2.5 py-1.5 text-xs font-bold"></select>
+                    <button id="month-archive-btn" type="button" onclick="openMonthArchive()" class="bg-amber-100 hover:bg-amber-200 text-amber-900 border border-amber-200 px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0" title="عرض الشهور المحفوظة">
+                        <i data-lucide="archive" class="w-3.5 h-3.5"></i><span>الأرشيف</span>
+                    </button>
                     <button id="new-month-btn" onclick="openNewMonthModal()" class="bg-brand-600 hover:bg-brand-700 text-white px-2.5 py-1.5 rounded-xl text-[11px] font-bold flex items-center gap-1 shrink-0">
                         <i data-lucide="plus" class="w-3.5 h-3.5"></i> شهر جديد
                     </button>
@@ -1165,6 +1168,17 @@
         }
         function openModal(id) { const el = document.getElementById(id); el.classList.remove('hidden'); el.classList.add('flex'); }
         function closeModal(id) { const el = document.getElementById(id); el.classList.add('hidden'); el.classList.remove('flex'); }
+
+        function openMonthArchive() {
+            const selector = document.getElementById('month-selector');
+            if (!selector) return;
+            selector.focus();
+            if (typeof selector.showPicker === 'function') {
+                try { selector.showPicker(); } catch (e) { selector.click(); }
+            } else {
+                selector.click();
+            }
+        }
 
         async function onMonthChange(k) {
             if (!k || k === activeMonthKey) return;
