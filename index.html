@@ -234,7 +234,12 @@
                     <span>مدفوع: <span id="fixed-paid-total" class="text-brand-600">0</span> <span class="currency-label"></span></span>
                     <span>غير مدفوع: <span id="fixed-unpaid-total" class="text-rose-600">0</span> <span class="currency-label"></span></span>
                 </div>
+                <div class="grid grid-cols-2 gap-2">
+                    <button type="button" onclick="openFixedArchiveConfirm()" class="rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white py-2.5 text-xs font-extrabold">تأكيد الدفع وأرشفة المحدد</button>
+                    <button type="button" onclick="openFixedArchiveHistory()" class="rounded-xl bg-slate-100 hover:bg-slate-200 text-slate-700 py-2.5 text-xs font-extrabold">سجل الأرشيف</button>
+                </div>
                 <div id="fixed-list" class="space-y-2.5"></div>
+                <p id="fixed-empty-hint" class="hidden text-center text-xs text-slate-400 py-3">لا توجد بنود أساسية معلّقة. تقدر تضيف مصروفاتك اليومية من خانة المصاريف اليومية.</p>
                 <div class="bg-white rounded-2xl p-3.5 border border-slate-100 space-y-3">
                     <div class="flex items-center justify-between gap-2"><div><h3 class="text-sm font-extrabold text-slate-900">الأقساط والالتزامات</h3><p class="text-[11px] text-slate-500">تظهر تلقائيًا في كل شهر مستحق حتى آخر قسط</p></div><button onclick="openInstallmentModal()" class="bg-brand-600 text-white px-3 py-2 rounded-xl text-xs font-bold flex items-center gap-1"><i data-lucide="plus" class="w-4 h-4"></i> إضافة قسط</button></div>
                     <div id="installments-list" class="space-y-2"></div><div class="border-t border-slate-100 pt-2"><h4 class="text-xs font-bold text-slate-600 mb-2">سجل الأقساط</h4><div id="installments-history" class="space-y-1.5"></div></div>
@@ -468,6 +473,8 @@
     <div id="additional-income-history-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3"><div class="bg-white w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-3xl p-5 shadow-2xl space-y-3"><div class="flex items-center justify-between"><div><h3 class="font-extrabold text-base text-slate-900">سجل حركات الدخل</h3><p class="text-[11px] text-slate-500 mt-1">حركات الدخل الإضافي للشهر المختار</p></div><button type="button" onclick="closeModal('additional-income-history-modal')" class="text-slate-500 text-xl">×</button></div><div id="additional-income-list" class="space-y-2"></div></div></div>
 
     <div id="shopping-history-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3"><div class="bg-white w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-3xl p-5 shadow-2xl space-y-3"><div class="flex items-center justify-between"><h3 class="font-extrabold text-base">هيستوري مشتريات البيت</h3><button type="button" onclick="closeModal('shopping-history-modal')" class="text-slate-500 text-xl">×</button></div><div id="shopping-history-list" class="space-y-3"></div></div></div>
+    <div id="fixed-archive-confirm-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3"><div class="bg-white w-full max-w-sm rounded-3xl p-5 shadow-2xl space-y-3"><h3 class="font-extrabold text-base">تأكيد وأرشفة المصروفات الثابتة</h3><p id="fixed-archive-confirm-summary" class="text-xs text-slate-500"></p><div class="grid grid-cols-2 gap-2"><button type="button" onclick="closeModal('fixed-archive-confirm-modal')" class="bg-slate-100 text-slate-700 rounded-xl py-2.5 text-sm font-bold">رجوع</button><button type="button" onclick="confirmFixedArchive()" class="bg-emerald-700 text-white rounded-xl py-2.5 text-sm font-bold">تأكيد وأرشفة</button></div></div></div>
+    <div id="fixed-archive-history-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3"><div class="bg-white w-full max-w-lg max-h-[85vh] overflow-y-auto rounded-3xl p-5 shadow-2xl space-y-3"><div class="flex items-center justify-between"><h3 class="font-extrabold text-base">أرشيف المصروفات الثابتة</h3><button type="button" onclick="closeModal('fixed-archive-history-modal')" class="text-slate-500 text-xl">×</button></div><div id="fixed-archive-history-list" class="space-y-3"></div></div></div>
 
     <!-- Installment / Obligation Modal -->
     <div id="installment-modal" class="fixed inset-0 bg-slate-900/60 z-50 hidden items-center justify-center p-3">
@@ -1322,6 +1329,40 @@
             saveMonth(true);
             renderAll();
         }
+        function openFixedArchiveConfirm() {
+            const selected = monthData.fixedExpenses.filter(item => item.paid && !item.archived);
+            if (!selected.length) { showToast('علّم على البنود المدفوعة أولاً'); return; }
+            const total = selected.reduce((sum, item) => sum + (Number(item.amount) || 0), 0);
+            document.getElementById('fixed-archive-confirm-summary').textContent = `سيتم أرشفة ${selected.length} بند بإجمالي ${formatNum(total)} ${monthData.currency || 'ج.م'}. البنود غير المحددة ستظل كما هي.`;
+            openModal('fixed-archive-confirm-modal');
+        }
+        function confirmFixedArchive() {
+            const selected = monthData.fixedExpenses.filter(item => item.paid && !item.archived);
+            if (!selected.length) { closeModal('fixed-archive-confirm-modal'); showToast('لا توجد بنود محددة للأرشفة'); return; }
+            monthData.fixedArchives = monthData.fixedArchives || [];
+            monthData.fixedArchives.unshift({
+                id: 'fixed_archive_' + Date.now(),
+                date: new Date().toISOString().split('T')[0],
+                monthKey: activeMonthKey,
+                total: selected.reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
+                items: selected.map(item => ({ id: item.id, name: item.name, amount: Number(item.amount) || 0 }))
+            });
+            selected.forEach(item => { item.archived = true; });
+            saveMonth(true);
+            closeModal('fixed-archive-confirm-modal');
+            renderAll();
+            showToast('تم تأكيد الدفع وأرشفة البنود المحددة');
+        }
+        function openFixedArchiveHistory() {
+            const archives = monthData.fixedArchives || [];
+            const host = document.getElementById('fixed-archive-history-list');
+            host.innerHTML = archives.map(archive => {
+                const rows = (archive.items || []).map(item => `<div class="flex justify-between gap-2 text-xs py-1"><span>${shoppingSafeText(item.name)}</span><strong>${formatNum(item.amount)} ${shoppingSafeText(monthData.currency || 'ج.م')}</strong></div>`).join('');
+                return `<div class="rounded-xl border border-slate-200 p-3 space-y-2"><div class="flex justify-between gap-2"><span class="text-xs font-bold text-slate-500">${shoppingSafeText(archive.date || '')}</span><strong class="text-sm text-emerald-700">${formatNum(archive.total)} ${shoppingSafeText(monthData.currency || 'ج.م')}</strong></div><div class="border-t border-slate-100 pt-2">${rows}</div></div>`;
+            }).join('') || '<p class="text-center text-sm text-slate-400 py-5">لا يوجد أرشيف مصروفات ثابتة لهذا الشهر حتى الآن.</p>';
+            openModal('fixed-archive-history-modal');
+        }
+
         function openFixedModal(id = null) {
             document.getElementById('fixed-edit-id').value = id || '';
             if (id) {
@@ -1736,7 +1777,8 @@
                 return `<div class="flex items-center justify-between gap-2 text-[11px] border-b border-slate-100 py-1.5"><span class="min-w-0"><span class="font-semibold text-slate-700">${it.name}</span><span class="block text-slate-400">${typeLabel} • ${schedule[0].month} إلى ${schedule[schedule.length-1].month} • إجمالي الجدول ${formatNum(total)} ${t.cur}</span></span><span class="text-slate-500 whitespace-nowrap">${paidCount}/${schedule.length} مدفوع</span><span class="flex items-center gap-1 shrink-0"><button onclick="editInstallment('${it.id}')" class="text-brand-700 font-bold px-2 py-1">تعديل</button><button onclick="deleteInstallment('${it.id}')" class="text-red-600 font-bold px-2 py-1">حذف</button></span></div>`;
             }).join('') || `<p class="text-[11px] text-slate-400">لا يوجد سجل التزامات حتى الآن</p>`;
 
-            document.getElementById('fixed-list').innerHTML = monthData.fixedExpenses.map(it => `
+            const activeFixedItems = monthData.fixedExpenses.filter(it => !it.archived);
+            document.getElementById('fixed-list').innerHTML = activeFixedItems.map(it => `
                 <div class="bg-white rounded-2xl p-3.5 border ${it.paid?'border-brand-200 bg-brand-50/30':'border-slate-100'} flex items-center justify-between">
                     <label class="custom-checkbox flex items-center gap-3 cursor-pointer flex-1">
                         <input type="checkbox" class="hidden" ${it.paid?'checked':''} onchange="toggleFixedPaid('${it.id}')">
@@ -1748,6 +1790,7 @@
                         <button onclick="deleteFixedItem('${it.id}')" class="p-2 text-slate-400 hover:text-rose-600"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
                     </div>
                 </div>`).join('');
+            document.getElementById('fixed-empty-hint').classList.toggle('hidden', activeFixedItems.length > 0);
 
             const shoppingGroups = {};
             monthData.shoppingTodo.forEach(it => {
