@@ -1464,12 +1464,15 @@
             const selected = monthData.fixedExpenses.filter(item => item.paid && !item.archived);
             if (!selected.length) { closeModal('fixed-archive-confirm-modal'); showToast('لا توجد بنود محددة للأرشفة'); return; }
             monthData.fixedArchives = monthData.fixedArchives || [];
-            monthData.fixedArchives.unshift({
-                id: 'fixed_archive_' + Date.now(),
-                date: new Date().toISOString().split('T')[0],
-                monthKey: activeMonthKey,
-                total: selected.reduce((sum, item) => sum + (Number(item.amount) || 0), 0),
-                items: selected.map(item => ({ id: item.id, name: item.name, amount: Number(item.amount) || 0 }))
+            const archiveDate = new Date().toISOString().split('T')[0];
+            selected.forEach(item => {
+                monthData.fixedArchives.unshift({
+                    id: 'fixed_archive_' + item.id + '_' + activeMonthKey,
+                    date: archiveDate,
+                    monthKey: activeMonthKey,
+                    total: Number(item.amount) || 0,
+                    items: [{ id: item.id, name: item.name, amount: Number(item.amount) || 0 }]
+                });
             });
             selected.forEach(item => { item.archived = true; });
             saveMonth(true);
@@ -1834,7 +1837,7 @@
             const exportedAt = formatNow();
             const archive = {};
             getMonthsIndex().forEach(k => { const d = loadLocalMonth(k); if (d) archive[k] = d; });
-            const payload = { app: 'masareefy', version: 3, monthKey: activeMonthKey, monthLabel: formatMonthLabel(activeMonthKey), exportedAt, currentMonth: monthData, archive };
+            const payload = { app: 'masareefy', version: 4, monthKey: activeMonthKey, monthLabel: formatMonthLabel(activeMonthKey), exportedAt, currentMonth: monthData, archive, installments: installmentsData, installmentPaymentArchive };
             document.getElementById('export-meta-info').textContent = `الشهر: ${payload.monthLabel} (${payload.monthKey}) • استُخرج: ${exportedAt}`;
             document.getElementById('export-json-text').value = JSON.stringify(payload, null, 2);
             openModal('export-modal');
@@ -1860,6 +1863,9 @@
                 if (imp.currentMonth) {
                     activeMonthKey = mKey; monthData = imp.currentMonth; saveMonth(true);
                 }
+                if (Array.isArray(imp.installments)) installmentsData = imp.installments;
+                if (Array.isArray(imp.installmentPaymentArchive)) installmentPaymentArchive = imp.installmentPaymentArchive;
+                if (Array.isArray(imp.installments) || Array.isArray(imp.installmentPaymentArchive)) saveInstallments();
                 localStorage.setItem(LAST_IMPORT_KEY, JSON.stringify({ mKey, mLabel, exportedAt, importedAt }));
                 closeModal('import-modal');
                 document.getElementById('import-result-message').innerHTML = `الشهر: <strong>${mLabel}</strong><br>استُخرج: <strong>${exportedAt}</strong><br>استُورد: <strong>${importedAt}</strong>`;
