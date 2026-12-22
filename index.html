@@ -1517,8 +1517,13 @@
             const paidFixed = monthData.fixedExpenses.filter(i => i.paid);
             const cartRows = [...(monthData.shoppingCart || []).map(c => ({ title: c.name, cat: 'قائمة مشتريات', amt: 0 })), ...(monthData.shoppingArchives || []).flatMap(a => (a.items || []).map(c => ({ title: c.name, cat: 'مشتريات البيت', amt: 0 })).concat([{ title: 'إجمالي فاتورة مشتريات ' + (a.date || ''), cat: 'الطلبات', amt: Number(a.total) || 0 }]))];
             const extraRows = monthData.extraExpenses.map(e => ({ title: e.name, cat: e.category, amt: e.amount }));
-            const fixedRows = paidFixed.map(f => ({ title: f.name, cat: 'ثابت مدفوع', amt: f.amount }));
-            const allRows = [...fixedRows, ...cartRows, ...extraRows];
+            const fixedRows = monthData.fixedExpenses.map(f => ({ title: f.name, cat: f.paid ? 'مصروف ثابت • مدفوع' : 'مصروف ثابت • غير مدفوع', amt: Number(f.amount) || 0 }));
+            const installmentRows = getDueInstallments(activeMonthKey).map(item => ({
+                title: item.name,
+                cat: (item.type === 'debt' ? 'دين' : 'التزام') + (item.payments && item.payments[activeMonthKey] === true ? ' • مدفوع' : ' • مستحق'),
+                amt: getInstallmentAmount(item, activeMonthKey)
+            }));
+            const allRows = [...fixedRows, ...installmentRows, ...cartRows, ...extraRows];
 
             const cats = Object.entries(t.catTotals).filter(([,v]) => v > 0).sort((a,b) => b[1]-a[1]);
             const W = 940;
@@ -1598,7 +1603,7 @@
                 const ry = y + 54 + idx * 40;
                 if (idx % 2 === 0) { ctx.fillStyle = '#f5f1e8'; ctx.fillRect(58, ry, W - 116, 34); }
                 ctx.textAlign = 'right'; ctx.fillStyle = '#35463d'; ctx.font = `600 16px ${font}`; ctx.fillText(r.title, W - 72, ry + 23);
-                ctx.textAlign = 'center'; ctx.fillStyle = '#817b70'; ctx.fillText(r.cat, W / 2, ry + 23);
+                ctx.textAlign = 'center'; ctx.fillStyle = r.cat.includes('مستحق') || r.cat.includes('غير مدفوع') ? '#a66a42' : '#817b70'; ctx.font = `500 14px ${font}`; ctx.fillText(r.cat, W / 2, ry + 23);
                 ctx.textAlign = 'left'; ctx.fillStyle = '#527b65'; ctx.font = `700 16px ${font}`; ctx.fillText(`${formatNum(r.amt)} ${t.cur}`, 72, ry + 23);
             });
 
