@@ -1340,6 +1340,7 @@
 
         async function onMonthChange(k) {
             if (!k || k === activeMonthKey) return;
+            selectedInstallmentPayments.clear();
             await saveMonth(true);
             if (firestoreUnsub) { firestoreUnsub(); firestoreUnsub = null; }
 
@@ -1448,6 +1449,7 @@
             // Persist the current month before switching the active month.
             await saveMonth(true);
             activeMonthKey = k;
+            selectedInstallmentPayments.clear();
             monthData = newMonth;
             additionalIncomeTransactions = [];
             localStorage.setItem(PRIVATE_INCOME_LOCAL_PREFIX + k, '[]');
