@@ -105,6 +105,13 @@
             <div class="space-y-3.5">
                 <p class="text-xs text-slate-600 text-center">سجّل الدخول بحساب Google المصرّح له.</p>
                 <div id="login-error" class="hidden bg-rose-50 border border-rose-200 text-rose-700 text-xs font-bold rounded-xl p-2.5 text-center"></div>
+                <label for="remember-device" class="flex items-start gap-2.5 rounded-xl border border-slate-200 bg-slate-50 px-3 py-3 cursor-pointer select-none">
+                    <input id="remember-device" type="checkbox" class="mt-0.5 w-4 h-4 accent-indigo-600 shrink-0">
+                    <span class="text-xs text-slate-700">
+                        <span class="block font-extrabold">تذكّر هذا الجهاز</span>
+                        <span class="block text-[10px] text-slate-500 mt-0.5">لن تحتاج إلى تسجيل الدخول مرة أخرى على هذا المتصفح.</span>
+                    </span>
+                </label>
                 <button type="button" id="google-login-btn" onclick="signInWithGoogle()" class="w-full bg-slate-900 hover:bg-slate-800 text-white font-bold py-3.5 rounded-xl text-sm flex items-center justify-center gap-2">
                     <i data-lucide="log-in" class="w-4 h-4 text-brand-400"></i><span>الدخول باستخدام Google</span>
                 </button>
@@ -668,6 +675,14 @@
         async function signInWithGoogle() {
             try {
                 if (!firebaseAuth) throw new Error('خدمة تسجيل الدخول لم تجهز بعد. حدّث الصفحة وحاول مرة أخرى.');
+
+                // Apply the selected session policy before opening Google's sign-in flow.
+                const rememberDevice = document.getElementById('remember-device')?.checked === true;
+                const persistence = rememberDevice
+                    ? firebase.auth.Auth.Persistence.LOCAL
+                    : firebase.auth.Auth.Persistence.SESSION;
+                await firebaseAuth.setPersistence(persistence);
+
                 const provider = new firebase.auth.GoogleAuthProvider();
                 provider.setCustomParameters({ prompt: 'select_account' });
                 await firebaseAuth.signInWithPopup(provider);
