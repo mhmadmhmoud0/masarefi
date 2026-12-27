@@ -642,6 +642,8 @@
         let installmentsUpdatedAt = 0;
         let additionalIncomeTransactions = [];
         let isRemoteApplying = false;
+        // Cloud data must be loaded successfully before any automatic cloud write is allowed.
+        let monthSyncReady = false;
 
         const isAdmin = () => currentUser && currentUser.role === 'admin';
         const formatNum = (n) => (Number(n) || 0).toLocaleString('en-US', { maximumFractionDigits: 2 });
@@ -987,6 +989,10 @@
             if (!idx.includes(saveKey)) { idx.push(saveKey); saveMonthsIndex(idx); }
 
             if (!syncRemote || !firestoreDb || isRemoteApplying) return true;
+            if (!monthSyncReady) {
+                console.warn('Cloud month save postponed until initial cloud load completes.');
+                return false;
+            }
             try {
                 if (isAdmin()) await getPrivateSalaryRef(saveKey).set(privateSnapshot, { merge: true });
                 await getMonthDocRef(saveKey).set({
@@ -1013,7 +1019,7 @@
             installmentsUpdatedAt = Date.now();
             const payload = { records: installmentsData, paymentArchive: installmentPaymentArchive, updatedAt: installmentsUpdatedAt };
             localStorage.setItem(INSTALLMENTS_LOCAL_KEY, JSON.stringify(payload));
-            if (!firestoreDb) return Promise.resolve(false);
+            if (!firestoreDb || !monthSyncReady) return Promise.resolve(false);
             return getInstallmentsDocRef().set(payload, { merge: true }).then(() => true).catch(err => {
                 console.error('Installments cloud save failed:', err);
                 showToast('تعذر مزامنة الأقساط (' + (err.code || 'unknown') + ')', true);
@@ -1306,7 +1312,7 @@
                 }
 
                 setSyncBadge(navigator.onLine);
-                window.addEventListener('online', () => { setSyncBadge(true); saveMonth(true); });
+                window.addEventListener('online', () => { setSyncBadge(true); if (!monthSyncReady) bootApp(); else saveMonth(true); });
                 window.addEventListener('offline', () => setSyncBadge(false));
             } catch (err) {
                 console.error('Firebase initialization failed:', err);
@@ -1323,7 +1329,7 @@
                 .onSnapshot((doc) => {
                     if (activeMonthKey !== subscribedMonthKey) return;
                     if (!doc.exists) {
-                        if (monthData) saveMonth(true);
+                        if (monthData && monthSyncReady && isAdmin()) saveMonth(true);
                         return;
                     }
                     const remote = doc.data();
@@ -1347,6 +1353,7 @@
 
         function bootApp() {
             if (!currentUser) return;
+            monthSyncReady = false;
             document.getElementById('login-screen').classList.add('hidden');
             document.getElementById('app-shell').classList.remove('hidden');
             document.getElementById('user-role-label').textContent = currentUser.label;
@@ -1381,18 +1388,66 @@
             if (!isAdmin()) monthData.salary = 0;
             renderAll();
 
-            // Merge the cloud archive before any snapshot handler can write a local-only index.
-            syncMonthsIndexFromCloud().then(async () => {
+            // Read authoritative cloud documents before attaching listeners or allowing writes.
+            (async () => {
+                const bootMonthKey = activeMonthKey;
+                const hadLocalMonth = !!localStorage.getItem(MONTH_PREFIX + bootMonthKey);
+                let monthRemoteExists = false;
+                let cloudReadsSucceeded = !firestoreDb;
+                await syncMonthsIndexFromCloud();
                 await loadFixedTemplates();
+
+                if (firestoreDb) {
+                    try {
+                        const monthSnap = await getMonthDocRef(bootMonthKey).get({ source: 'server' });
+                        monthRemoteExists = monthSnap.exists;
+                        if (monthSnap.exists) {
+                            const remote = monthSnap.data() || {};
+                            monthData = { ...createEmptyMonth(bootMonthKey), ...remote, salary: 0, previousBalance: 0 };
+                            localStorage.setItem(MONTH_PREFIX + bootMonthKey, JSON.stringify(sharedMonthPayload(monthData)));
+                        }
+
+                        const installmentsSnap = await getInstallmentsDocRef().get({ source: 'server' });
+                        if (installmentsSnap.exists) {
+                            const remoteInstallments = installmentsSnap.data() || {};
+                            installmentsData = Array.isArray(remoteInstallments.records) ? remoteInstallments.records : [];
+                            installmentPaymentArchive = Array.isArray(remoteInstallments.paymentArchive)
+                                ? remoteInstallments.paymentArchive : buildLegacyInstallmentPaymentArchive();
+                            installmentsUpdatedAt = Number(remoteInstallments.updatedAt) || 0;
+                            localStorage.setItem(INSTALLMENTS_LOCAL_KEY, JSON.stringify({
+                                records: installmentsData,
+                                paymentArchive: installmentPaymentArchive,
+                                updatedAt: installmentsUpdatedAt
+                            }));
+                        }
+                        cloudReadsSucceeded = true;
+                    } catch (err) {
+                        console.error('Initial authoritative cloud load failed:', err);
+                        setSyncBadge(false);
+                        showToast('تعذر التأكد من بيانات السحابة؛ تم إيقاف الحفظ التلقائي لحماية البيانات', true);
+                    }
+                }
+
+                if (activeMonthKey !== bootMonthKey || !currentUser) return;
+                if (!cloudReadsSucceeded) { renderAll(); return; }
+
+                if (isAdmin()) await loadPrivateSalary(bootMonthKey);
+                if (activeMonthKey !== bootMonthKey || !currentUser) return;
+
+                // From this point onward, writes are safe: cloud state has been read first.
+                monthSyncReady = true;
                 subscribeFixedTemplatesRemote();
                 subscribeMonthRemote();
                 subscribeInstallmentsRemote();
-                if (isAdmin()) {
-                    await loadPrivateSalary(activeMonthKey);
-                    await saveMonth(true);
+
+                // Only seed the cloud when it genuinely had no month document.
+                if (firestoreDb && !monthRemoteExists && hadLocalMonth && isAdmin()) await saveMonth(true);
+                if (firestoreDb && isAdmin()) {
+                    const installmentsSnap = await getInstallmentsDocRef().get({ source: 'server' }).catch(() => null);
+                    if (installmentsSnap && !installmentsSnap.exists) await saveInstallments();
                 }
                 renderAll();
-            });
+            })();
         }
 
         function saveExportPrefs() {
