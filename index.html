@@ -823,44 +823,56 @@
             return firestoreDb.collection('masarefi_private').doc(key);
         }
         async function loadPrivateSalary(key) {
-            if (!isAdmin()) return 0;
-            monthData.salary = 0;
-            monthData.previousBalance = 0;
-            additionalIncomeTransactions = [];
+            if (!isAdmin() || !monthData) return 0;
+            const targetMonth = monthData;
+            const isStillCurrent = () => activeMonthKey === key && monthData === targetMonth;
+            targetMonth.salary = 0;
+            targetMonth.previousBalance = 0;
+            let cachedFinance = null;
             try {
-                const cachedIncome = JSON.parse(localStorage.getItem(PRIVATE_INCOME_LOCAL_PREFIX + key) || '[]');
-                if (Array.isArray(cachedIncome)) additionalIncomeTransactions = cachedIncome;
+                cachedFinance = JSON.parse(localStorage.getItem(SALARY_PREFIX + key) || 'null');
+                if (cachedFinance && isStillCurrent()) {
+                    targetMonth.salary = Number(cachedFinance.salary) || 0;
+                    targetMonth.previousBalance = Number(cachedFinance.previousBalance) || 0;
+                }
             } catch {}
-            if (!firestoreDb) { renderAll(); return 0; }
+            let cachedIncome = [];
+            try {
+                cachedIncome = JSON.parse(localStorage.getItem(PRIVATE_INCOME_LOCAL_PREFIX + key) || '[]');
+                if (!Array.isArray(cachedIncome)) cachedIncome = [];
+            } catch {}
+            if (isStillCurrent()) additionalIncomeTransactions = cachedIncome;
+            if (!firestoreDb) { if (isStillCurrent()) renderAll(); return targetMonth.salary; }
             try {
                 const privateRef = getPrivateSalaryRef(key);
                 const privateSnap = await privateRef.get();
                 if (privateSnap.exists) {
                     const privateData = privateSnap.data() || {};
-                    monthData.salary = Number(privateData.salary) || 0;
-                    monthData.previousBalance = Number(privateData.previousBalance) || 0;
+                    targetMonth.salary = Number(privateData.salary) || 0;
+                    targetMonth.previousBalance = Number(privateData.previousBalance) || 0;
                     if (Array.isArray(privateData.additionalIncomeTransactions)) {
-                        additionalIncomeTransactions = privateData.additionalIncomeTransactions;
-                        localStorage.setItem(PRIVATE_INCOME_LOCAL_PREFIX + key, JSON.stringify(additionalIncomeTransactions));
+                        cachedIncome = privateData.additionalIncomeTransactions;
+                        localStorage.setItem(PRIVATE_INCOME_LOCAL_PREFIX + key, JSON.stringify(cachedIncome));
+                        if (isStillCurrent()) additionalIncomeTransactions = cachedIncome;
                     }
+                    localStorage.setItem(SALARY_PREFIX + key, JSON.stringify({
+                        salary: targetMonth.salary, previousBalance: targetMonth.previousBalance,
+                        updatedAt: Number(privateData.updatedAt) || Date.now()
+                    }));
                 } else {
-                    // One-time migration: recover an older salary stored in the shared month document.
                     const sharedSnap = await getMonthDocRef(key).get();
                     const sharedData = sharedSnap.exists ? (sharedSnap.data() || {}) : {};
                     if (Object.prototype.hasOwnProperty.call(sharedData, 'salary')) {
                         const legacySalary = Number(sharedData.salary) || 0;
+                        const legacyFinance = { salary: legacySalary, previousBalance: Number(cachedFinance?.previousBalance) || 0 };
                         await privateRef.set({
-                            salary: legacySalary,
-                            previousBalance: 0,
-                            additionalIncomeTransactions,
-                            updatedAt: Date.now(),
-                            ownerUid: currentUser.uid
+                            ...legacyFinance, additionalIncomeTransactions: cachedIncome,
+                            updatedAt: Date.now(), ownerUid: currentUser.uid
                         }, { merge: true });
-                        await getMonthDocRef(key).set({
-                            salary: firebase.firestore.FieldValue.delete()
-                        }, { merge: true });
-                        monthData.salary = legacySalary;
-                        monthData.previousBalance = 0;
+                        await getMonthDocRef(key).set({ salary: firebase.firestore.FieldValue.delete() }, { merge: true });
+                        targetMonth.salary = legacyFinance.salary;
+                        targetMonth.previousBalance = legacyFinance.previousBalance;
+                        localStorage.setItem(SALARY_PREFIX + key, JSON.stringify(legacyFinance));
                         showToast('تم استرجاع المرتب ونقله للبيانات الخاصة');
                     }
                 }
@@ -869,8 +881,8 @@
                 const code = err && err.code ? err.code : 'unknown';
                 showToast('تعذر استرجاع المرتب (' + code + ')', true);
             }
-            renderAll();
-            return monthData.salary;
+            if (isStillCurrent()) renderAll();
+            return targetMonth.salary;
         }
         function sharedMonthPayload(data) {
             const safe = { ...data };
@@ -895,7 +907,12 @@
                 ownerUid: currentUser && currentUser.uid
             };
             localStorage.setItem(MONTH_PREFIX + saveKey, JSON.stringify(shared));
-            if (isAdmin()) localStorage.setItem(PRIVATE_INCOME_LOCAL_PREFIX + saveKey, JSON.stringify(privateSnapshot.additionalIncomeTransactions));
+            if (isAdmin()) {
+                localStorage.setItem(PRIVATE_INCOME_LOCAL_PREFIX + saveKey, JSON.stringify(privateSnapshot.additionalIncomeTransactions));
+                localStorage.setItem(SALARY_PREFIX + saveKey, JSON.stringify({
+                    salary: privateSnapshot.salary, previousBalance: privateSnapshot.previousBalance, updatedAt: privateSnapshot.updatedAt
+                }));
+            }
             localStorage.setItem(ACTIVE_MONTH_KEY, saveKey);
             const idx = getMonthsIndex();
             if (!idx.includes(saveKey)) { idx.push(saveKey); saveMonthsIndex(idx); }
@@ -1961,8 +1978,19 @@
             saveMonth(false);
             const exportedAt = formatNow();
             const archive = {};
-            getMonthsIndex().forEach(k => { const d = loadLocalMonth(k); if (d) archive[k] = d; });
-            const payload = { app: 'masareefy', version: 5, monthKey: activeMonthKey, monthLabel: formatMonthLabel(activeMonthKey), exportedAt, currentMonth: monthData, archive, fixedTemplates: fixedTemplatesData, installments: installmentsData, installmentPaymentArchive };
+            const privateFinances = {};
+            getMonthsIndex().forEach(k => {
+                const d = loadLocalMonth(k); if (d) archive[k] = d;
+                try {
+                    const finance = JSON.parse(localStorage.getItem(SALARY_PREFIX + k) || 'null');
+                    if (finance) privateFinances[k] = finance;
+                } catch {}
+            });
+            privateFinances[activeMonthKey] = {
+                salary: Number(monthData.salary) || 0,
+                previousBalance: Number(monthData.previousBalance) || 0
+            };
+            const payload = { app: 'masareefy', version: 6, monthKey: activeMonthKey, monthLabel: formatMonthLabel(activeMonthKey), exportedAt, currentMonth: monthData, archive, privateFinances, fixedTemplates: fixedTemplatesData, installments: installmentsData, installmentPaymentArchive };
             document.getElementById('export-meta-info').textContent = `الشهر: ${payload.monthLabel} (${payload.monthKey}) • استُخرج: ${exportedAt}`;
             document.getElementById('export-json-text').value = JSON.stringify(payload, null, 2);
             openModal('export-modal');
@@ -1985,12 +2013,27 @@
                     Object.entries(imp.archive).forEach(([k, v]) => { localStorage.setItem(MONTH_PREFIX+k, JSON.stringify(v)); if (!idx.includes(k)) idx.push(k); });
                     saveMonthsIndex(idx);
                 }
+                if (imp.privateFinances && typeof imp.privateFinances === 'object') {
+                    Object.entries(imp.privateFinances).forEach(([key, finance]) => {
+                        if (/^\d{4}-\d{2}$/.test(key) && finance && typeof finance === 'object') {
+                            localStorage.setItem(SALARY_PREFIX + key, JSON.stringify({
+                                salary: Number(finance.salary) || 0,
+                                previousBalance: Number(finance.previousBalance) || 0
+                            }));
+                        }
+                    });
+                }
                 if (Array.isArray(imp.fixedTemplates)) {
                     fixedTemplatesData = normalizeFixedTemplates(imp.fixedTemplates);
                     saveFixedTemplates();
                 }
                 if (imp.currentMonth) {
                     activeMonthKey = mKey; monthData = imp.currentMonth;
+                    const importedFinance = imp.privateFinances && imp.privateFinances[mKey];
+                    if (importedFinance) {
+                        monthData.salary = Number(importedFinance.salary) || 0;
+                        monthData.previousBalance = Number(importedFinance.previousBalance) || 0;
+                    }
                     applyFixedTemplatesToMonth();
                     saveMonth(true);
                 }
