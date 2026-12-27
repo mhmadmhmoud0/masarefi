@@ -732,19 +732,50 @@
                 };
             });
         }
+        async function collectLegacyFixedTemplates() {
+            const collected = [];
+            const keys = getMonthsIndex();
+            if (monthData && Array.isArray(monthData.fixedExpenses)) collected.push(...monthData.fixedExpenses);
+            for (const key of keys) {
+                const localMonth = loadLocalMonth(key);
+                if (localMonth && Array.isArray(localMonth.fixedExpenses)) collected.push(...localMonth.fixedExpenses);
+            }
+            if (firestoreDb) {
+                for (const key of keys) {
+                    try {
+                        const snap = await getMonthDocRef(key).get();
+                        const data = snap.exists ? (snap.data() || {}) : {};
+                        if (Array.isArray(data.fixedExpenses)) collected.push(...data.fixedExpenses);
+                    } catch (err) {
+                        console.warn('Legacy fixed expenses read failed for', key, err);
+                    }
+                }
+            }
+            const seen = new Set();
+            const merged = [];
+            for (const item of collected) {
+                if (!item || !String(item.name || '').trim()) continue;
+                const identity = String(item.templateId || item.id || item.name).trim();
+                if (seen.has(identity)) continue;
+                seen.add(identity);
+                merged.push(item);
+            }
+            return normalizeFixedTemplates(merged.length ? merged : DEFAULT_FIXED);
+        }
         async function loadFixedTemplates() {
             let local = [];
             try { local = normalizeFixedTemplates(JSON.parse(localStorage.getItem(FIXED_TEMPLATES_LOCAL_KEY) || '[]')); } catch {}
             if (firestoreDb) {
                 try {
                     const snap = await getFixedTemplateDocRef().get();
-                    const cloud = snap.exists ? (snap.data() || {}).fixedTemplates : null;
+                    const data = snap.exists ? (snap.data() || {}) : {};
+                    const cloud = data.fixedTemplates;
                     if (Array.isArray(cloud)) {
                         fixedTemplatesData = normalizeFixedTemplates(cloud);
-                        fixedTemplatesUpdatedAt = Number((snap.data() || {}).fixedTemplatesUpdatedAt) || 0;
+                        fixedTemplatesUpdatedAt = Number(data.fixedTemplatesUpdatedAt) || 0;
                     } else if (isAdmin()) {
-                        const legacy = monthData && Array.isArray(monthData.fixedExpenses) ? monthData.fixedExpenses : DEFAULT_FIXED;
-                        fixedTemplatesData = normalizeFixedTemplates(legacy);
+                        // One-time migration: merge fixed items from every known month before creating the master list.
+                        fixedTemplatesData = await collectLegacyFixedTemplates();
                         await saveFixedTemplates();
                     } else {
                         fixedTemplatesData = local;
