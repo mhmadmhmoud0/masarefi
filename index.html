@@ -1993,24 +1993,36 @@
             openModal('image-preview-modal');
         }
 
-        function exportData() {
+        async function exportData() {
             if (!isAdmin()) return;
-            saveMonth(false);
+            const exportKey = activeMonthKey;
+            await saveMonth(false);
+            const currentSnapshot = JSON.parse(JSON.stringify(monthData));
             const exportedAt = formatNow();
             const archive = {};
             const privateFinances = {};
-            getMonthsIndex().forEach(k => {
+            const monthKeys = getMonthsIndex();
+            for (const k of monthKeys) {
                 const d = loadLocalMonth(k); if (d) archive[k] = d;
-                try {
-                    const finance = JSON.parse(localStorage.getItem(SALARY_PREFIX + k) || 'null');
-                    if (finance) privateFinances[k] = finance;
-                } catch {}
-            });
-            privateFinances[activeMonthKey] = {
-                salary: Number(monthData.salary) || 0,
-                previousBalance: Number(monthData.previousBalance) || 0
+                let finance = null;
+                try { finance = JSON.parse(localStorage.getItem(SALARY_PREFIX + k) || 'null'); } catch {}
+                if (firestoreDb) {
+                    try {
+                        const privateSnap = await getPrivateSalaryRef(k).get();
+                        if (privateSnap.exists) {
+                            const remoteFinance = privateSnap.data() || {};
+                            finance = { salary: Number(remoteFinance.salary) || 0, previousBalance: Number(remoteFinance.previousBalance) || 0 };
+                            localStorage.setItem(SALARY_PREFIX + k, JSON.stringify(finance));
+                        }
+                    } catch (err) { console.warn('Private backup read failed for', k, err); }
+                }
+                if (finance) privateFinances[k] = finance;
+            }
+            privateFinances[exportKey] = {
+                salary: Number(currentSnapshot.salary) || 0,
+                previousBalance: Number(currentSnapshot.previousBalance) || 0
             };
-            const payload = { app: 'masareefy', version: 6, monthKey: activeMonthKey, monthLabel: formatMonthLabel(activeMonthKey), exportedAt, currentMonth: monthData, archive, privateFinances, fixedTemplates: fixedTemplatesData, installments: installmentsData, installmentPaymentArchive };
+            const payload = { app: 'masareefy', version: 7, monthKey: exportKey, monthLabel: formatMonthLabel(exportKey), exportedAt, currentMonth: currentSnapshot, archive, privateFinances, fixedTemplates: fixedTemplatesData, installments: installmentsData, installmentPaymentArchive };
             document.getElementById('export-meta-info').textContent = `الشهر: ${payload.monthLabel} (${payload.monthKey}) • استُخرج: ${exportedAt}`;
             document.getElementById('export-json-text').value = JSON.stringify(payload, null, 2);
             openModal('export-modal');
@@ -2021,7 +2033,7 @@
             const f = ev.target.files[0]; if (!f) return;
             const r = new FileReader(); r.onload = (e) => applyImportedJson(e.target.result); r.readAsText(f);
         }
-        function applyImportedJson(raw) {
+        async function applyImportedJson(raw) {
             try {
                 const imp = JSON.parse(raw.trim());
                 const importedAt = formatNow();
@@ -2036,16 +2048,26 @@
                 if (imp.privateFinances && typeof imp.privateFinances === 'object') {
                     Object.entries(imp.privateFinances).forEach(([key, finance]) => {
                         if (/^\d{4}-\d{2}$/.test(key) && finance && typeof finance === 'object') {
-                            localStorage.setItem(SALARY_PREFIX + key, JSON.stringify({
+                            const cleanFinance = {
                                 salary: Number(finance.salary) || 0,
                                 previousBalance: Number(finance.previousBalance) || 0
-                            }));
+                            };
+                            localStorage.setItem(SALARY_PREFIX + key, JSON.stringify(cleanFinance));
+                            if (firestoreDb) {
+                                try {
+                                    await getPrivateSalaryRef(key).set({
+                                        ...cleanFinance,
+                                        updatedAt: Date.now(),
+                                        ownerUid: currentUser.uid
+                                    }, { merge: true });
+                                } catch (err) { console.warn('Private finance import failed for', key, err); }
+                            }
                         }
                     });
                 }
                 if (Array.isArray(imp.fixedTemplates)) {
                     fixedTemplatesData = normalizeFixedTemplates(imp.fixedTemplates);
-                    saveFixedTemplates();
+                    await saveFixedTemplates();
                 }
                 if (imp.currentMonth) {
                     activeMonthKey = mKey; monthData = imp.currentMonth;
@@ -2055,7 +2077,7 @@
                         monthData.previousBalance = Number(importedFinance.previousBalance) || 0;
                     }
                     applyFixedTemplatesToMonth();
-                    saveMonth(true);
+                    await saveMonth(true);
                 }
                 if (Array.isArray(imp.installments)) installmentsData = imp.installments;
                 if (Array.isArray(imp.installmentPaymentArchive)) installmentPaymentArchive = imp.installmentPaymentArchive;
