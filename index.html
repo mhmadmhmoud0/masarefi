@@ -620,6 +620,8 @@
         let activeMonthKey = '';
         let monthData = null;
         let fixedTemplatesData = [];
+        let fixedTemplatesUpdatedAt = 0;
+        let fixedTemplatesUnsub = null;
         const FIXED_TEMPLATES_LOCAL_KEY = 'masareefy_fixed_templates_v1';
         let firestoreDb = null;
         let firebaseAuth = null;
@@ -680,6 +682,7 @@
         async function logout() {
             if (firestoreUnsub) { firestoreUnsub(); firestoreUnsub = null; }
             if (installmentsUnsub) { installmentsUnsub(); installmentsUnsub = null; }
+            if (fixedTemplatesUnsub) { fixedTemplatesUnsub(); fixedTemplatesUnsub = null; }
             if (firebaseAuth) await firebaseAuth.signOut();
             currentUser = null;
             monthData = null;
@@ -738,6 +741,7 @@
                     const cloud = snap.exists ? (snap.data() || {}).fixedTemplates : null;
                     if (Array.isArray(cloud)) {
                         fixedTemplatesData = normalizeFixedTemplates(cloud);
+                        fixedTemplatesUpdatedAt = Number((snap.data() || {}).fixedTemplatesUpdatedAt) || 0;
                     } else if (isAdmin()) {
                         const legacy = monthData && Array.isArray(monthData.fixedExpenses) ? monthData.fixedExpenses : DEFAULT_FIXED;
                         fixedTemplatesData = normalizeFixedTemplates(legacy);
@@ -761,14 +765,14 @@
             applyFixedTemplatesToMonth();
         }
         async function saveFixedTemplates() {
-            if (!isAdmin()) return false;
             fixedTemplatesData = normalizeFixedTemplates(fixedTemplatesData);
+            fixedTemplatesUpdatedAt = Date.now();
             localStorage.setItem(FIXED_TEMPLATES_LOCAL_KEY, JSON.stringify(fixedTemplatesData));
             if (!firestoreDb) return true;
             try {
                 await getFixedTemplateDocRef().set({
                     fixedTemplates: fixedTemplatesData,
-                    fixedTemplatesUpdatedAt: Date.now()
+                    fixedTemplatesUpdatedAt
                 }, { merge: true });
                 return true;
             } catch (err) {
@@ -776,6 +780,22 @@
                 showToast('تعذر مزامنة تعريفات المصروفات الثابتة', true);
                 return false;
             }
+        }
+        function subscribeFixedTemplatesRemote() {
+            if (fixedTemplatesUnsub) { fixedTemplatesUnsub(); fixedTemplatesUnsub = null; }
+            if (!firestoreDb) return;
+            fixedTemplatesUnsub = getFixedTemplateDocRef().onSnapshot(snap => {
+                if (!snap.exists) return;
+                const data = snap.data() || {};
+                if (!Array.isArray(data.fixedTemplates)) return;
+                const remoteTime = Number(data.fixedTemplatesUpdatedAt) || 0;
+                if (remoteTime <= fixedTemplatesUpdatedAt) return;
+                fixedTemplatesData = normalizeFixedTemplates(data.fixedTemplates);
+                fixedTemplatesUpdatedAt = remoteTime;
+                localStorage.setItem(FIXED_TEMPLATES_LOCAL_KEY, JSON.stringify(fixedTemplatesData));
+                applyFixedTemplatesToMonth();
+                renderAll();
+            }, err => console.error('Fixed templates listener failed:', err));
         }
         function createEmptyMonth(key, templateFixed = null, salary = 0) {
             const source = fixedTemplatesData.length ? fixedTemplatesData : (templateFixed || DEFAULT_FIXED);
@@ -1315,6 +1335,7 @@
             // Merge the cloud archive before any snapshot handler can write a local-only index.
             syncMonthsIndexFromCloud().then(async () => {
                 await loadFixedTemplates();
+                subscribeFixedTemplatesRemote();
                 subscribeMonthRemote();
                 subscribeInstallmentsRemote();
                 if (isAdmin()) {
@@ -1693,7 +1714,6 @@
             renderAll();
         }
         function deleteFixedItem(id) {
-            if (!isAdmin()) return;
             fixedTemplatesData = fixedTemplatesData.filter(i => i.id !== id);
             monthData.fixedExpenses = monthData.fixedExpenses.filter(i => i.id !== id && i.templateId !== id);
             saveFixedTemplates();
