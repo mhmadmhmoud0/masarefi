@@ -755,7 +755,7 @@
             const merged = [];
             for (const item of collected) {
                 if (!item || !String(item.name || '').trim()) continue;
-                const identity = String(item.templateId || item.id || item.name).trim();
+                const identity = String(item.templateId || item.name).trim().toLocaleLowerCase();
                 if (seen.has(identity)) continue;
                 seen.add(identity);
                 merged.push(item);
