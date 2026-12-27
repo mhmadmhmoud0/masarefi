@@ -1442,10 +1442,6 @@
 
                 // Only seed the cloud when it genuinely had no month document.
                 if (firestoreDb && !monthRemoteExists && hadLocalMonth && isAdmin()) await saveMonth(true);
-                if (firestoreDb && isAdmin()) {
-                    const installmentsSnap = await getInstallmentsDocRef().get({ source: 'server' }).catch(() => null);
-                    if (installmentsSnap && !installmentsSnap.exists) await saveInstallments();
-                }
                 renderAll();
             })();
         }
@@ -2344,6 +2340,7 @@
                 const allowed = userFromFirebase(user);
                 if (!allowed) {
                     currentUser = null;
+                    monthSyncReady = false;
                     if (user) {
                         await firebaseAuth.signOut();
                         showLoginError(user.email && !user.emailVerified
