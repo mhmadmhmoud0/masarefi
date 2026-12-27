@@ -701,6 +701,9 @@
             if (firebaseAuth) await firebaseAuth.signOut();
             currentUser = null;
             monthData = null;
+            // Require an explicit choice for the next account on this browser.
+            const rememberDeviceCheckbox = document.getElementById('remember-device');
+            if (rememberDeviceCheckbox) rememberDeviceCheckbox.checked = false;
             document.getElementById('app-shell').classList.add('hidden');
             document.getElementById('login-screen').classList.remove('hidden');
         }
