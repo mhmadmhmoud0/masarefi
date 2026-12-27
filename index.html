@@ -2046,7 +2046,7 @@
                     saveMonthsIndex(idx);
                 }
                 if (imp.privateFinances && typeof imp.privateFinances === 'object') {
-                    Object.entries(imp.privateFinances).forEach(([key, finance]) => {
+                    for (const [key, finance] of Object.entries(imp.privateFinances)) {
                         if (/^\d{4}-\d{2}$/.test(key) && finance && typeof finance === 'object') {
                             const cleanFinance = {
                                 salary: Number(finance.salary) || 0,
@@ -2063,7 +2063,7 @@
                                 } catch (err) { console.warn('Private finance import failed for', key, err); }
                             }
                         }
-                    });
+                    }
                 }
                 if (Array.isArray(imp.fixedTemplates)) {
                     fixedTemplatesData = normalizeFixedTemplates(imp.fixedTemplates);
